@@ -109,6 +109,13 @@ export interface UiCopy {
   quicCurveTitle: string;
   quicMatrixTitle: string;
   loadingModule: string;
+  shortcutTitle: string;
+  shortcutTabs: string;
+  shortcutPlayPause: string;
+  shortcutResetCam: string;
+  shortcutLang: string;
+  shortcutLegend: string;
+  shortcutClose: string;
 }
 
 export const UI_COPY: Record<Lang, UiCopy> = {
@@ -215,7 +222,14 @@ export const UI_COPY: Record<Lang, UiCopy> = {
     quicZeroRttOff: 'QUIC 1-RTT FULL HANDSHAKE',
     quicCurveTitle: 'P50 / P95 / P99 HANDSHAKE LATENCY VS PACKET LOSS (ML-KEM-1024 + ML-DSA-65)',
     quicMatrixTitle: 'TCP IW10 VS QUIC 3x ANTI-AMPLIFICATION COMPARISON MATRIX',
-    loadingModule: 'HYDRATING LAZY CRYPTOGRAPHY WORKBENCH MODULE...'
+    loadingModule: 'HYDRATING LAZY CRYPTOGRAPHY WORKBENCH MODULE...',
+    shortcutTitle: 'STUDIO KEYBOARD SHORTCUTS',
+    shortcutTabs: 'Switch Tabs',
+    shortcutPlayPause: 'Play / Pause 3D',
+    shortcutResetCam: 'Reset Camera',
+    shortcutLang: 'Toggle EN / VI',
+    shortcutLegend: 'Shortcut Legend',
+    shortcutClose: 'ESC'
   },
   VI: {
     brandSubtitle: 'NEN TANG CHUYEN DOI MAT MA HAU LUONG TU & KMS ZERO-TRUST',
@@ -320,6 +334,13 @@ export const UI_COPY: Record<Lang, UiCopy> = {
     quicZeroRttOff: 'QUIC 1-RTT BAT TAY DAY DU',
     quicCurveTitle: 'DUONG CONG DO TRE P50 / P95 / P99 THEO MAT GOI (ML-KEM-1024 + ML-DSA-65)',
     quicMatrixTitle: 'BANG SO SANH TCP IW10 VS QUIC ANTI-AMPLIFICATION 3X',
-    loadingModule: 'DANG TAI MODULE MAT MA LAZY-LOAD...'
+    loadingModule: 'DANG TAI MODULE MAT MA LAZY-LOAD...',
+    shortcutTitle: 'PHIM TAT STUDIO PRO',
+    shortcutTabs: 'Chuyen Tab',
+    shortcutPlayPause: 'Chay / Dung 3D',
+    shortcutResetCam: 'Dat lai Camera',
+    shortcutLang: 'Doi EN / VI',
+    shortcutLegend: 'Bang phim tat',
+    shortcutClose: 'ESC'
   }
 };

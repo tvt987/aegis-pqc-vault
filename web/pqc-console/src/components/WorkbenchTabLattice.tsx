@@ -35,6 +35,9 @@ interface WorkbenchTabLatticeProps {
   handshakeResult: HandshakeAnalysisResult;
   moscaResult: MoscaRiskResult;
   lang: Lang;
+  stagePaused?: boolean;
+  cameraResetTick?: number;
+  onTogglePause?: () => void;
 }
 
 export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
@@ -60,7 +63,10 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
   setCrqcHorizonYears,
   handshakeResult,
   moscaResult,
-  lang
+  lang,
+  stagePaused = false,
+  cameraResetTick = 0,
+  onTogglePause
 }) => {
   const copy = UI_COPY[lang];
 
@@ -400,6 +406,9 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
             clientHelloBytes={handshakeResult.clientHelloBytes}
             totalHandshakeBytes={handshakeResult.totalHandshakeBytes}
             lang={lang}
+            paused={stagePaused}
+            cameraResetTick={cameraResetTick}
+            onTogglePause={onTogglePause}
           />
         </Suspense>
       </div>
@@ -436,7 +445,7 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
       </Suspense>
 
       {/* Authoritative NIST FIPS 203 / 204 Parameter Reference Table */}
-      <div className="panel" style={{ marginTop: 16 }}>
+      <div className="panel cv-auto" style={{ marginTop: 16 }}>
         <div className="panel-header">
           <h3 className="panel-title">{copy.matrixTitle}</h3>
           <span className="mono" style={{ fontSize: 11, color: '#64748b' }}>

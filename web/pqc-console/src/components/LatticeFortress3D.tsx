@@ -17,6 +17,9 @@ interface LatticeFortress3DProps {
   clientHelloBytes: number;
   totalHandshakeBytes: number;
   lang: Lang;
+  paused?: boolean;
+  cameraResetTick?: number;
+  onTogglePause?: () => void;
 }
 
 const CAMERA_TARGETS: Record<CameraPreset, THREE.Vector3> = {
@@ -24,6 +27,20 @@ const CAMERA_TARGETS: Record<CameraPreset, THREE.Vector3> = {
   LATTICE_CORE: new THREE.Vector3(0.4, 1.1, 4.2),
   TOP: new THREE.Vector3(0.01, 9.8, 1.4)
 };
+
+function disposeMaterialAndTextures(mat: THREE.Material): void {
+  for (const value of Object.values(mat)) {
+    if (
+      value &&
+      typeof value === 'object' &&
+      'isTexture' in value &&
+      typeof (value as THREE.Texture).dispose === 'function'
+    ) {
+      (value as THREE.Texture).dispose();
+    }
+  }
+  mat.dispose();
+}
 
 const LOG_MIN_QUBITS = Math.log10(2_000);
 const LOG_MAX_QUBITS = Math.log10(20_000_000);
@@ -53,10 +70,14 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
   fragmentationRisk,
   clientHelloBytes,
   totalHandshakeBytes,
-  lang
+  lang,
+  paused = false,
+  cameraResetTick = 0,
+  onTogglePause
 }) => {
   const copy = UI_COPY[lang];
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const fpsTextRef = useRef<HTMLSpanElement | null>(null);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('ISOMETRIC');
   const [webglUnavailable, setWebglUnavailable] = useState(false);
 
@@ -68,7 +89,9 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     nistCategory,
     shorAttackActive,
     qubitIntensity: qubitThreat.intensityNorm,
-    cameraPreset
+    cameraPreset,
+    paused,
+    cameraResetTick
   });
 
   useEffect(() => {
@@ -78,9 +101,26 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
       nistCategory,
       shorAttackActive,
       qubitIntensity: qubitThreat.intensityNorm,
-      cameraPreset
+      cameraPreset,
+      paused,
+      cameraResetTick
     };
-  }, [isQuantumSafe, isHybrid, nistCategory, shorAttackActive, qubitThreat.intensityNorm, cameraPreset]);
+  }, [
+    isQuantumSafe,
+    isHybrid,
+    nistCategory,
+    shorAttackActive,
+    qubitThreat.intensityNorm,
+    cameraPreset,
+    paused,
+    cameraResetTick
+  ]);
+
+  useEffect(() => {
+    if (cameraResetTick > 0) {
+      setCameraPreset('ISOMETRIC');
+    }
+  }, [cameraResetTick]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -140,7 +180,9 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     rootGroup.add(coreMesh);
 
-    const coreWireGeo = new THREE.EdgesGeometry(new THREE.OctahedronGeometry(0.95, 1));
+    const coreWireSrcGeo = new THREE.OctahedronGeometry(0.95, 1);
+    const coreWireGeo = new THREE.EdgesGeometry(coreWireSrcGeo);
+    coreWireSrcGeo.dispose();
     const coreWireMat = new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.3 });
     const coreWire = new THREE.LineSegments(coreWireGeo, coreWireMat);
     rootGroup.add(coreWire);
@@ -317,6 +359,7 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
       const h = container.clientHeight || 460;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
@@ -327,19 +370,66 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
       resizeObserver.observe(container);
     }
 
-    const clock = new THREE.Clock();
     let frameId = 0;
+    let disposed = false;
+    let isTabVisible = !document.hidden;
+    let isInViewport = true;
+    let lastTime = performance.now();
+    let elapsed = 0;
+    let lastResetTick = liveStateRef.current.cameraResetTick;
+    let fpsWindowStart = lastTime;
+    let fpsFrameCount = 0;
     let fractureFactor = 0;
 
+    const reducedMotionQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let reducedMotion = reducedMotionQuery?.matches ?? false;
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      reducedMotion = e.matches;
+    };
+    reducedMotionQuery?.addEventListener?.('change', onMotionChange);
+
+    // Pre-allocated scratch objects for zero-GC 60/120Hz frames
+    const scratchScale = new THREE.Vector3(1, 1, 1);
+    const colRed = new THREE.Color(0xdc2626);
+    const colDarkRed = new THREE.Color(0x991b1b);
+    const colCobalt = new THREE.Color(0x1d4ed8);
+    const colSlate = new THREE.Color(0x475569);
+    const colNavy = new THREE.Color(0x0f172a);
+    const colEmerald = new THREE.Color(0x047857);
+    const colEmeraldNode = new THREE.Color(0x059669);
+
     const animate = () => {
+      if (disposed || !isTabVisible || !isInViewport) {
+        frameId = 0;
+        return;
+      }
       frameId = window.requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
+
+      const now = performance.now();
+      const dt = Math.min(Math.max((now - lastTime) / 1000, 0), 0.05);
+      lastTime = now;
+
       const state = liveStateRef.current;
+      if (state.cameraResetTick !== lastResetTick) {
+        lastResetTick = state.cameraResetTick;
+        userYaw = 0;
+        userPitch = 0;
+        elapsed = 0;
+      }
+
+      const simDt = state.paused || reducedMotion ? 0 : dt;
+      elapsed += simDt;
+      const t = elapsed;
       const qIntensity = state.qubitIntensity;
 
-      // Smooth camera transition to active preset
+      // Frame-rate independent smooth exponential camera lerp
+      const camAlpha = 1 - Math.exp(-5.5 * dt);
+      const dampAlpha = 1 - Math.exp(-6.5 * dt);
       const targetPos = CAMERA_TARGETS[state.cameraPreset];
-      camera.position.lerp(targetPos, 0.065);
+      camera.position.lerp(targetPos, camAlpha);
       camera.lookAt(0, 0, 0);
 
       rootGroup.rotation.y = userYaw + t * 0.16;
@@ -349,35 +439,34 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
       const showLattice = state.isQuantumSafe;
       latticeGroup.visible = showLattice;
       const targetLatticeScale = state.nistCategory >= 5 ? 1.12 : 1.0;
-      latticeGroup.scale.lerp(
-        new THREE.Vector3(targetLatticeScale, targetLatticeScale, targetLatticeScale),
-        0.08
-      );
+      scratchScale.set(targetLatticeScale, targetLatticeScale, targetLatticeScale);
+      latticeGroup.scale.lerp(scratchScale, dampAlpha);
       latticeGroup.rotation.y = -t * 0.24;
-      latticeGroup.rotation.z = Math.sin(t * 0.6) * 0.08;
+      latticeGroup.rotation.z = reducedMotion ? 0 : Math.sin(t * 0.6) * 0.08;
 
       // Fracture progression under Shor CRQC Attack scaled by Qubit intensity
       const targetFracture = state.shorAttackActive ? 0.45 + qIntensity * 0.75 : 0.0;
-      fractureFactor += (targetFracture - fractureFactor) * 0.08;
+      fractureFactor += (targetFracture - fractureFactor) * dampAlpha;
 
       const coreBreached = state.shorAttackActive && !state.isQuantumSafe;
 
       // Update classical RSA/X25519 ring shards
       rsaRingGroup.rotation.y = t * (0.22 + (state.shorAttackActive ? qIntensity * 0.35 : 0));
-      rsaRingGroup.rotation.z = Math.sin(t * 0.4) * 0.1;
+      rsaRingGroup.rotation.z = reducedMotion ? 0 : Math.sin(t * 0.4) * 0.1;
 
       if (state.shorAttackActive) {
-        shardMat.color.lerp(new THREE.Color(0xdc2626), 0.12);
-        shardMat.emissive.lerp(new THREE.Color(0x991b1b), 0.12);
+        shardMat.color.lerp(colRed, dampAlpha);
+        shardMat.emissive.lerp(colDarkRed, dampAlpha);
       } else {
-        shardMat.color.lerp(new THREE.Color(state.isHybrid ? 0x1d4ed8 : 0x475569), 0.1);
-        shardMat.emissive.lerp(new THREE.Color(0x0f172a), 0.1);
+        shardMat.color.lerp(state.isHybrid ? colCobalt : colSlate, dampAlpha);
+        shardMat.emissive.lerp(colNavy, dampAlpha);
       }
 
       rsaShards.forEach((shard, idx) => {
         const radialBurst = fractureFactor * (0.7 + (idx % 3) * 0.34);
-        const verticalJitter =
-          fractureFactor * Math.sin(t * (5.5 + qIntensity * 4.5) + idx * 1.4) * (0.36 + qIntensity * 0.28);
+        const verticalJitter = reducedMotion
+          ? 0
+          : fractureFactor * Math.sin(t * (5.5 + qIntensity * 4.5) + idx * 1.4) * (0.36 + qIntensity * 0.28);
         const r = ringRadius + radialBurst;
         shard.mesh.position.set(
           Math.cos(shard.baseAngle) * r,
@@ -390,43 +479,40 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
 
       // Update Vault Core, Lattice Shield & Resilience Aura
       if (coreBreached) {
-        coreMat.color.lerp(new THREE.Color(0xdc2626), 0.12);
-        coreMat.emissive.lerp(new THREE.Color(0xdc2626), 0.12);
-        coreMat.emissiveIntensity = 0.4 + qIntensity * 0.3 + Math.sin(t * (8 + qIntensity * 6)) * 0.2;
-        const pulse = 1 + Math.sin(t * 9) * (0.05 + qIntensity * 0.06);
+        coreMat.color.lerp(colRed, dampAlpha);
+        coreMat.emissive.lerp(colRed, dampAlpha);
+        coreMat.emissiveIntensity =
+          0.4 + qIntensity * 0.3 + (reducedMotion ? 0.1 : Math.sin(t * (8 + qIntensity * 6)) * 0.2);
+        const pulse = 1 + (reducedMotion ? 0 : Math.sin(t * 9) * (0.05 + qIntensity * 0.06));
         coreMesh.scale.set(pulse, pulse, pulse);
-        auraMat.opacity += (0.0 - auraMat.opacity) * 0.12;
+        auraMat.opacity += (0.0 - auraMat.opacity) * dampAlpha;
       } else if (state.isQuantumSafe) {
-        coreMat.color.lerp(new THREE.Color(0x047857), 0.12);
-        coreMat.emissive.lerp(new THREE.Color(0x047857), 0.12);
+        coreMat.color.lerp(colEmerald, dampAlpha);
+        coreMat.emissive.lerp(colEmerald, dampAlpha);
         coreMat.emissiveIntensity = state.shorAttackActive ? 0.38 + qIntensity * 0.38 : 0.26;
         coreMesh.scale.set(1, 1, 1);
 
-        latticeWireMat.color.lerp(
-          new THREE.Color(state.shorAttackActive ? 0x047857 : 0x1d4ed8),
-          0.1
-        );
-        latticeFacetMat.color.lerp(
-          new THREE.Color(state.shorAttackActive ? 0x047857 : 0x1d4ed8),
-          0.1
-        );
+        const shieldTarget = state.shorAttackActive ? colEmerald : colCobalt;
+        latticeWireMat.color.lerp(shieldTarget, dampAlpha);
+        latticeFacetMat.color.lerp(shieldTarget, dampAlpha);
         latticeFacetMat.opacity = state.shorAttackActive ? 0.16 + qIntensity * 0.14 : 0.11;
-        nodeMat.color.lerp(new THREE.Color(state.shorAttackActive ? 0x059669 : 0x1d4ed8), 0.1);
+        nodeMat.color.lerp(state.shorAttackActive ? colEmeraldNode : colCobalt, dampAlpha);
 
         // Resilience aura glows stronger as physical qubit scale rises
         const targetAuraOpacity = state.shorAttackActive
-          ? 0.14 + qIntensity * 0.28 + Math.sin(t * (5 + qIntensity * 6)) * 0.05
+          ? 0.14 + qIntensity * 0.28 + (reducedMotion ? 0 : Math.sin(t * (5 + qIntensity * 6)) * 0.05)
           : 0.04;
-        auraMat.opacity += (targetAuraOpacity - auraMat.opacity) * 0.1;
-        const auraScale = 1 + (state.shorAttackActive ? (0.03 + qIntensity * 0.07) * Math.sin(t * 4) : 0);
+        auraMat.opacity += (targetAuraOpacity - auraMat.opacity) * dampAlpha;
+        const auraScale =
+          1 + (state.shorAttackActive && !reducedMotion ? (0.03 + qIntensity * 0.07) * Math.sin(t * 4) : 0);
         auraMesh.scale.setScalar(auraScale);
         auraMesh.rotation.y = t * 0.32;
       } else {
-        coreMat.color.lerp(new THREE.Color(0x1d4ed8), 0.1);
-        coreMat.emissive.lerp(new THREE.Color(0x1d4ed8), 0.1);
+        coreMat.color.lerp(colCobalt, dampAlpha);
+        coreMat.emissive.lerp(colCobalt, dampAlpha);
         coreMat.emissiveIntensity = 0.2;
         coreMesh.scale.set(1, 1, 1);
-        auraMat.opacity += (0.0 - auraMat.opacity) * 0.12;
+        auraMat.opacity += (0.0 - auraMat.opacity) * dampAlpha;
       }
 
       coreMesh.rotation.y = t * 0.7;
@@ -436,11 +522,11 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
       const beamScale = 0.65 + qIntensity * 1.35;
       beamMesh.scale.set(beamScale, 1, beamScale);
       const beamAlpha = state.shorAttackActive
-        ? 0.18 + qIntensity * 0.34 + Math.sin(t * (6 + qIntensity * 8)) * 0.07
+        ? 0.18 + qIntensity * 0.34 + (reducedMotion ? 0 : Math.sin(t * (6 + qIntensity * 8)) * 0.07)
         : 0.0;
-      beamMat.opacity += (beamAlpha - beamMat.opacity) * 0.12;
+      beamMat.opacity += (beamAlpha - beamMat.opacity) * dampAlpha;
       shorRingMat.opacity +=
-        ((state.shorAttackActive ? 0.45 + qIntensity * 0.45 : 0.0) - shorRingMat.opacity) * 0.12;
+        ((state.shorAttackActive ? 0.45 + qIntensity * 0.45 : 0.0) - shorRingMat.opacity) * dampAlpha;
       shorRing.position.y = state.isQuantumSafe
         ? 2.28 + Math.abs(Math.sin(t * (3.5 + qIntensity * 3))) * 0.65
         : 0.3 + Math.abs(Math.sin(t * (4 + qIntensity * 3.5))) * 2.4;
@@ -471,37 +557,85 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
       packetGeo.attributes.position.needsUpdate = true;
 
       renderer.render(scene, camera);
+
+      // Throttled 500ms FPS / Frame-Time telemetry pill update (zero 60Hz React re-renders)
+      fpsFrameCount += 1;
+      const windowMs = now - fpsWindowStart;
+      if (windowMs >= 500) {
+        const fps = Math.round((fpsFrameCount * 1000) / windowMs);
+        const frameMs = windowMs / Math.max(1, fpsFrameCount);
+        if (fpsTextRef.current) {
+          fpsTextRef.current.textContent = state.paused
+            ? `PAUSED | ${frameMs.toFixed(1)} ms`
+            : `${fps} FPS | ${frameMs.toFixed(1)} ms`;
+        }
+        fpsWindowStart = now;
+        fpsFrameCount = 0;
+      }
     };
 
-    animate();
+    const syncLoopState = () => {
+      const shouldRun = isTabVisible && isInViewport && !disposed;
+      if (shouldRun && !frameId) {
+        lastTime = performance.now();
+        fpsWindowStart = lastTime;
+        fpsFrameCount = 0;
+        frameId = window.requestAnimationFrame(animate);
+      } else if (!shouldRun && frameId) {
+        window.cancelAnimationFrame(frameId);
+        frameId = 0;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      syncLoopState();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          isInViewport = entry.isIntersecting;
+          syncLoopState();
+        },
+        { threshold: 0.05 }
+      );
+      observer.observe(container);
+    }
+
+    syncLoopState();
 
     return () => {
-      window.cancelAnimationFrame(frameId);
+      disposed = true;
+      if (frameId) {
+        window.cancelAnimationFrame(frameId);
+        frameId = 0;
+      }
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      observer?.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('resize', onResize);
+      reducedMotionQuery?.removeEventListener?.('change', onMotionChange);
       resizeObserver?.disconnect();
-      coreGeo.dispose();
-      coreMat.dispose();
-      coreWireGeo.dispose();
-      coreWireMat.dispose();
-      latticeShellGeo.dispose();
-      latticeWireGeo.dispose();
-      latticeWireMat.dispose();
-      latticeFacetMat.dispose();
-      auraGeo.dispose();
-      auraMat.dispose();
-      nodeGeo.dispose();
-      nodeMat.dispose();
-      segGeo.dispose();
-      shardMat.dispose();
-      beamGeo.dispose();
-      beamMat.dispose();
-      shorRingGeo.dispose();
-      shorRingMat.dispose();
-      packetGeo.dispose();
-      packetMat.dispose();
+      scene.traverse((obj) => {
+        const renderable = obj as THREE.Mesh | THREE.Line | THREE.Points;
+        if (renderable.geometry && typeof renderable.geometry.dispose === 'function') {
+          renderable.geometry.dispose();
+        }
+        const mat = renderable.material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(mat)) {
+          mat.forEach(disposeMaterialAndTextures);
+        } else if (mat) {
+          disposeMaterialAndTextures(mat);
+        }
+      });
+      scene.clear();
       renderer.dispose();
     };
   }, []);
@@ -518,7 +652,7 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     <div className="panel">
       <div className="panel-header">
         <h2 className="panel-title">{copy.stageTitle}</h2>
-        <div className="btn-row">
+        <div className="btn-row" style={{ alignItems: 'center' }}>
           {(['ISOMETRIC', 'LATTICE_CORE', 'TOP'] as CameraPreset[]).map((preset) => (
             <button
               key={preset}
@@ -529,6 +663,31 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
               {preset.replace('_', ' ')}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={onTogglePause}
+            data-testid="fps-telemetry-pill"
+            title="Toggle 3D Stage (Space)"
+            className={`spec-pill ${paused ? 'amber' : 'emerald'}`}
+            style={{
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '4px 9px'
+            }}
+          >
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                background: paused ? '#b45309' : '#047857',
+                display: 'inline-block'
+              }}
+            />
+            <span ref={fpsTextRef}>{paused ? 'PAUSED | 0.0 ms' : '60 FPS | 16.7 ms'}</span>
+          </button>
         </div>
       </div>
 

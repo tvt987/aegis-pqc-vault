@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { analyzeHandshake, evaluateMoscaRisk } from './engines/pqcEngine';
 import { Lang, UI_COPY } from './i18n/translations';
 import { WorkbenchTabLattice } from './components/WorkbenchTabLattice';
@@ -24,6 +24,9 @@ const ArchitecturalSkeleton: React.FC<{ label: string }> = ({ label }) => (
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('LATTICE');
   const [lang, setLang] = useState<Lang>('EN');
+  const [stagePaused, setStagePaused] = useState(false);
+  const [cameraResetTick, setCameraResetTick] = useState(0);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const copy = UI_COPY[lang];
 
   // Shared deterministic engine state
@@ -63,6 +66,41 @@ export const App: React.FC = () => {
       }),
     [shelfLifeYears, migrationYears, crqcHorizonYears, handshakeResult.isQuantumSafe]
   );
+
+  useEffect(() => {
+    const TAB_ORDER: readonly ActiveTab[] = ['LATTICE', 'WEBCRYPTO', 'CBOM', 'CNSA_KMS'];
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key >= '1' && e.key <= '4') {
+        const nextTab = TAB_ORDER[Number(e.key) - 1];
+        if (nextTab) setActiveTab(nextTab);
+      } else if (e.code === 'Space' || e.key === ' ') {
+        e.preventDefault();
+        setStagePaused((p) => !p);
+      } else if (e.key === 'r' || e.key === 'R') {
+        setCameraResetTick((c) => c + 1);
+      } else if (e.key === 'l' || e.key === 'L') {
+        setLang((prev) => (prev === 'EN' ? 'VI' : 'EN'));
+      } else if (e.key === '?') {
+        setShowShortcuts((s) => !s);
+      } else if (e.key === 'Escape') {
+        setShowShortcuts(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <div className="app-shell">
@@ -112,6 +150,16 @@ export const App: React.FC = () => {
                 VI
               </button>
             </div>
+            <button
+              type="button"
+              data-testid="shortcuts-toggle-btn"
+              onClick={() => setShowShortcuts((s) => !s)}
+              aria-expanded={showShortcuts}
+              title={copy.shortcutLegend}
+              className={`btn sm ${showShortcuts ? 'active-toggle' : ''}`}
+            >
+              ?
+            </button>
           </div>
         </div>
       </header>
@@ -175,6 +223,9 @@ export const App: React.FC = () => {
             handshakeResult={handshakeResult}
             moscaResult={moscaResult}
             lang={lang}
+            stagePaused={stagePaused}
+            cameraResetTick={cameraResetTick}
+            onTogglePause={() => setStagePaused((p) => !p)}
           />
         )}
 
@@ -208,6 +259,48 @@ export const App: React.FC = () => {
           <span>{copy.footerRight}</span>
         </div>
       </footer>
+
+      {showShortcuts && (
+        <aside
+          data-testid="shortcut-legend-pill"
+          className="shortcut-popover"
+          aria-label={copy.shortcutTitle}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-hairline)', paddingBottom: 6 }}>
+            <span style={{ fontWeight: 700, color: 'var(--cobalt)', fontSize: 10 }}>{copy.shortcutTitle}</span>
+            <button
+              type="button"
+              onClick={() => setShowShortcuts(false)}
+              className="btn sm"
+              style={{ padding: '2px 6px', fontSize: 9 }}
+            >
+              {copy.shortcutClose}
+            </button>
+          </div>
+          <div className="shortcut-grid">
+            <div className="shortcut-row">
+              <span>{copy.shortcutTabs}</span>
+              <kbd className="shortcut-kbd">1-4</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{copy.shortcutPlayPause}</span>
+              <kbd className="shortcut-kbd">Space</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{copy.shortcutResetCam}</span>
+              <kbd className="shortcut-kbd">R</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{copy.shortcutLang}</span>
+              <kbd className="shortcut-kbd">L</kbd>
+            </div>
+            <div className="shortcut-row" style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border-hairline)', paddingTop: 6 }}>
+              <span>{copy.shortcutLegend}</span>
+              <kbd className="shortcut-kbd">?</kbd>
+            </div>
+          </div>
+        </aside>
+      )}
     </div>
   );
 };
