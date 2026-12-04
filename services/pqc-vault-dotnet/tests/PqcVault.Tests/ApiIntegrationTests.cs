@@ -110,4 +110,61 @@ public sealed class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         Assert.True(verified.Verified);
         Assert.Equal("AEGIS-PQC-INTEGRATION-PAYLOAD", verified.RecoveredPlaintext);
     }
+
+    [Fact]
+    public async Task CatalogEndpoint_ReturnsAllNistPrimitivesAndTlsSuites()
+    {
+        var response = await _client.GetAsync("/api/v1/pqc/catalog");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("ML-KEM-1024", body);
+        Assert.Contains("ML-DSA-87", body);
+        Assert.Contains("TLS13_X25519MLKEM768_ECDSA", body);
+    }
+
+    [Fact]
+    public async Task CnsaComplianceEndpoint_EvaluatesFiveTracksAndGate()
+    {
+        var response = await _client.PostAsJsonAsync("/api/v1/pqc/cnsa-compliance", new CnsaComplianceRequest(
+            EvaluationYear: 2028,
+            SoftwareSigningCoveragePct: 90,
+            EdgeTlsPqcCoveragePct: 85,
+            NetworkingVpnPqcCoveragePct: 80,
+            OsKmsPqcCoveragePct: 75,
+            SymmetricAes256CoveragePct: 95));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<CnsaComplianceResult>();
+        Assert.NotNull(result);
+        Assert.Equal(2028, result.EvaluationYear);
+        Assert.Equal(5, result.Tracks.Count);
+        Assert.Equal("CNSA_2_0_READY", result.CertificationGate);
+    }
+
+    [Fact]
+    public async Task KmsRotationEndpoint_SimulatesDualWrapAndCanaryRollback()
+    {
+        var response = await _client.PostAsJsonAsync("/api/v1/pqc/kms-rotation", new KmsRotationRequest(
+            VaultedSecretsCount: 25_000_000,
+            HsmClusterNodes: 12,
+            TargetKekProfile: "HYBRID_X25519_MLKEM1024",
+            SimulateCanaryFault: true));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<KmsRotationResult>();
+        Assert.NotNull(result);
+        Assert.True(result.ZeroDowntimeGuaranteed);
+        Assert.Equal("CANARY_FAULT_ROLLED_BACK_ZERO_LOSS", result.RollbackState);
+        Assert.Equal(5, result.Phases.Count);
+    }
+
+    [Fact]
+    public async Task KmsRotationEndpoint_UnknownProfile_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync("/api/v1/pqc/kms-rotation", new KmsRotationRequest(
+            TargetKekProfile: "INVALID_KEK_PROFILE"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }

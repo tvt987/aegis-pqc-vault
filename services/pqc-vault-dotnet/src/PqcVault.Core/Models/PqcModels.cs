@@ -174,3 +174,72 @@ public sealed record EnvelopeVerifyResult(
     string? RecoveredPlaintext,
     bool KeyCommitmentValid,
     string StatusMessage);
+
+public sealed record CnsaComplianceRequest(
+    int EvaluationYear = 2026,
+    double SoftwareSigningCoveragePct = 45.0,
+    double EdgeTlsPqcCoveragePct = 60.0,
+    double NetworkingVpnPqcCoveragePct = 30.0,
+    double OsKmsPqcCoveragePct = 40.0,
+    double SymmetricAes256CoveragePct = 85.0);
+
+public sealed record CnsaTrackAssessment(
+    string TrackId,
+    string TrackName,
+    string TargetStandard,
+    int PreferYear,
+    int ExclusiveYear,
+    double Weight,
+    double CoveragePct,
+    double RequiredPctAtYear,
+    double GapPct,
+    double AttainmentScore,
+    string Status);
+
+public sealed record CnsaComplianceResult(
+    int EvaluationYear,
+    double WeightedCoveragePct,
+    double MilestoneReadinessScore,
+    int BlockingTracksCount,
+    int CompliantTracksCount,
+    int NextMandatoryDeadlineYear,
+    string CertificationGate,
+    string ExecutiveSummary,
+    IReadOnlyList<CnsaTrackAssessment> Tracks);
+
+public sealed record KmsRotationRequest(
+    long VaultedSecretsCount = 10_000_000,
+    int HsmClusterNodes = 8,
+    string TargetKekProfile = "HYBRID_X25519_MLKEM1024",
+    int RewrapBatchSize = 1000,
+    double MaxBackgroundCpuBudgetPct = 35.0,
+    int DualWrapSoakHours = 24,
+    bool SimulateCanaryFault = false);
+
+public sealed record KmsRotationPhase(
+    string PhaseId,
+    string EpochLabel,
+    string State,
+    string ActiveReadEpochs,
+    string WriteMode,
+    double DurationHours,
+    bool RollbackSafe);
+
+public sealed record KmsRotationResult(
+    long VaultedSecretsCount,
+    int HsmClusterNodes,
+    string TargetKekProfile,
+    int RewrapBatchSize,
+    double MaxBackgroundCpuBudgetPct,
+    int DualWrapSoakHours,
+    bool SimulateCanaryFault,
+    double EffectiveThroughputSecretsPerSec,
+    double ReencryptionDurationHours,
+    double TotalCutoverHours,
+    int DualWrapHeaderOverheadBytes,
+    double TransientStorageOverheadGb,
+    bool ZeroDowntimeGuaranteed,
+    int InstantRollbackRtoSeconds,
+    string RollbackState,
+    string Recommendation,
+    IReadOnlyList<KmsRotationPhase> Phases);

@@ -5,6 +5,7 @@ import {
   TLS_SUITE_LIST,
   analyzeHandshake
 } from '../engines/pqcEngine';
+import { Lang, UI_COPY } from '../i18n/translations';
 
 interface HandshakeMoscaChartProps {
   activeSuiteId: string;
@@ -14,6 +15,7 @@ interface HandshakeMoscaChartProps {
   isIpv6: boolean;
   moscaResult: MoscaRiskResult;
   onSelectSuite: (suiteId: string) => void;
+  lang: Lang;
 }
 
 const SHORT_LABELS: Record<string, string> = {
@@ -31,8 +33,10 @@ export const HandshakeMoscaChart: React.FC<HandshakeMoscaChartProps> = ({
   networkRttMs,
   isIpv6,
   moscaResult,
-  onSelectSuite
+  onSelectSuite,
+  lang
 }) => {
+  const copy = UI_COPY[lang];
   const comparisons: HandshakeAnalysisResult[] = TLS_SUITE_LIST.map((s) =>
     analyzeHandshake({
       suiteId: s.suiteId,
@@ -47,19 +51,19 @@ export const HandshakeMoscaChart: React.FC<HandshakeMoscaChartProps> = ({
   const iw10Bytes = comparisons[0].mssBytes * 10;
 
   // SVG Layout dimensions for Handshake Wire Budget
-  const barChartWidth = 640;
-  const barChartHeight = 264;
-  const leftPad = 190;
-  const rightPad = 78;
+  const barChartWidth = 650;
+  const barChartHeight = 268;
+  const leftPad = 192;
+  const rightPad = 88;
   const plotW = barChartWidth - leftPad - rightPad;
 
   const scaleX = (bytes: number) => leftPad + (bytes / maxBytes) * plotW;
 
-  // SVG Layout for Mosca HNDL Timeline
-  const moscaWidth = 540;
-  const moscaHeight = 264;
-  const mLeft = 28;
-  const mRight = 28;
+  // SVG Layout for Mosca HNDL Timeline (generous margins prevent right-edge tick clipping)
+  const moscaWidth = 560;
+  const moscaHeight = 268;
+  const mLeft = 40;
+  const mRight = 50;
   const mPlotW = moscaWidth - mLeft - mRight;
   const maxYears = Math.max(
     20,
@@ -73,12 +77,16 @@ export const HandshakeMoscaChart: React.FC<HandshakeMoscaChartProps> = ({
   const crqcZ = moscaResult.quantumCrqcHorizonYears;
   const isVulnerableOverlap = moscaResult.hndlActiveNow && moscaResult.riskLevel !== 'MITIGATED';
 
+  const yearTicks = [0, 5, 10, 15, 20, maxYears].filter(
+    (v, idx, arr) => v <= maxYears && arr.indexOf(v) === idx
+  );
+
   return (
     <div className="charts-grid">
       {/* Left Chart: Stacked TLS 1.3 Handshake Wire Budget */}
       <div className="panel">
         <div className="panel-header">
-          <h3 className="panel-title">TLS 1.3 WIRE BYTE BUDGET // CLICK BAR TO INSPECT SUITE</h3>
+          <h3 className="panel-title">{copy.chartWireTitle}</h3>
           <div className="mono" style={{ fontSize: 10, color: '#475569' }}>
             MSS: {comparisons[0].mssBytes}B | IW10: {iw10Bytes.toLocaleString()}B
           </div>
@@ -96,10 +104,10 @@ export const HandshakeMoscaChart: React.FC<HandshakeMoscaChartProps> = ({
               const bVal = Math.round(frac * maxBytes);
               return (
                 <g key={frac}>
-                  <line x1={x} y1={16} x2={x} y2={212} stroke="#e2e8f0" strokeWidth={1} />
+                  <line x1={x} y1={16} x2={x} y2={214} stroke="#e2e8f0" strokeWidth={1} />
                   <text
                     x={x}
-                    y={228}
+                    y={230}
                     textAnchor="middle"
                     fontSize={9.5}
                     fontFamily="JetBrains Mono, monospace"
@@ -118,7 +126,7 @@ export const HandshakeMoscaChart: React.FC<HandshakeMoscaChartProps> = ({
                   x1={scaleX(iw10Bytes)}
                   y1={12}
                   x2={scaleX(iw10Bytes)}
-                  y2={214}
+                  y2={216}
                   stroke="#dc2626"
                   strokeWidth={1.25}
                   strokeDasharray="4 3"
@@ -209,7 +217,7 @@ export const HandshakeMoscaChart: React.FC<HandshakeMoscaChartProps> = ({
             })}
 
             {/* Legend */}
-            <g transform="translate(190, 244)">
+            <g transform="translate(174, 248)">
               <rect x={0} y={0} width={10} height={10} fill="#1d4ed8" />
               <text x={14} y={9} fontSize={9.5} fontFamily="JetBrains Mono, monospace" fill="#334155">
                 ClientHello
@@ -234,7 +242,7 @@ export const HandshakeMoscaChart: React.FC<HandshakeMoscaChartProps> = ({
       {/* Right Chart: Mosca's Inequality HNDL Timeline (X + Y > Z) */}
       <div className="panel">
         <div className="panel-header">
-          <h3 className="panel-title">MOSCA INEQUALITY (X + Y &gt; Z) // HNDL HORIZON</h3>
+          <h3 className="panel-title">{copy.chartMoscaTitle}</h3>
           <span
             className={`spec-pill ${
               moscaResult.riskLevel === 'MITIGATED'
@@ -257,30 +265,30 @@ export const HandshakeMoscaChart: React.FC<HandshakeMoscaChartProps> = ({
             aria-label="Mosca inequality harvest now decrypt later timeline"
           >
             {/* Axis baseline */}
-            <line x1={mLeft} y1={194} x2={moscaWidth - mRight} y2={194} stroke="#94a3b8" strokeWidth={1.2} />
+            <line x1={mLeft} y1={196} x2={moscaWidth - mRight} y2={196} stroke="#94a3b8" strokeWidth={1.2} />
 
             {/* Year Ticks */}
-            {[0, 5, 10, 15, 20, maxYears]
-              .filter((v, idx, arr) => v <= maxYears && arr.indexOf(v) === idx)
-              .map((yr) => {
-                const x = yearToX(yr);
-                return (
-                  <g key={yr}>
-                    <line x1={x} y1={24} x2={x} y2={194} stroke="#e2e8f0" strokeWidth={1} />
-                    <line x1={x} y1={194} x2={x} y2={200} stroke="#64748b" strokeWidth={1} />
-                    <text
-                      x={x}
-                      y={214}
-                      textAnchor="middle"
-                      fontSize={9.5}
-                      fontFamily="JetBrains Mono, monospace"
-                      fill="#475569"
-                    >
-                      {2026 + yr} (+{yr}y)
-                    </text>
-                  </g>
-                );
-              })}
+            {yearTicks.map((yr, idx) => {
+              const x = yearToX(yr);
+              const anchor =
+                idx === 0 ? 'start' : idx === yearTicks.length - 1 ? 'end' : 'middle';
+              return (
+                <g key={yr}>
+                  <line x1={x} y1={24} x2={x} y2={196} stroke="#e2e8f0" strokeWidth={1} />
+                  <line x1={x} y1={196} x2={x} y2={202} stroke="#64748b" strokeWidth={1} />
+                  <text
+                    x={x}
+                    y={216}
+                    textAnchor={anchor}
+                    fontSize={9.5}
+                    fontFamily="JetBrains Mono, monospace"
+                    fill="#475569"
+                  >
+                    {2026 + yr} (+{yr}y)
+                  </text>
+                </g>
+              );
+            })}
 
             {/* Exposure Overlap Shading if X + Y > Z */}
             {isVulnerableOverlap && (
@@ -289,12 +297,12 @@ export const HandshakeMoscaChart: React.FC<HandshakeMoscaChartProps> = ({
                   x={yearToX(crqcZ)}
                   y={36}
                   width={Math.max(4, yearToX(shelfEnd) - yearToX(crqcZ))}
-                  height={158}
+                  height={160}
                   fill="#dc2626"
                   fillOpacity={0.12}
                 />
                 <text
-                  x={(yearToX(crqcZ) + yearToX(shelfEnd)) / 2}
+                  x={Math.min(moscaWidth - mRight - 4, (yearToX(crqcZ) + yearToX(shelfEnd)) / 2)}
                   y={52}
                   textAnchor="middle"
                   fontSize={9.5}
@@ -359,20 +367,20 @@ export const HandshakeMoscaChart: React.FC<HandshakeMoscaChartProps> = ({
               x1={yearToX(crqcZ)}
               y1={20}
               x2={yearToX(crqcZ)}
-              y2={198}
+              y2={200}
               stroke="#dc2626"
               strokeWidth={2}
               strokeDasharray="5 3"
             />
             <rect
-              x={Math.min(moscaWidth - 152, Math.max(mLeft, yearToX(crqcZ) - 66))}
+              x={Math.min(moscaWidth - mRight - 134, Math.max(mLeft, yearToX(crqcZ) - 67))}
               y={4}
-              width={132}
+              width={134}
               height={18}
               fill="#dc2626"
             />
             <text
-              x={Math.min(moscaWidth - 86, Math.max(mLeft + 66, yearToX(crqcZ)))}
+              x={Math.min(moscaWidth - mRight - 67, Math.max(mLeft + 67, yearToX(crqcZ)))}
               y={16}
               textAnchor="middle"
               fontSize={9.5}
@@ -386,7 +394,7 @@ export const HandshakeMoscaChart: React.FC<HandshakeMoscaChartProps> = ({
             {/* Footer telemetry line */}
             <text
               x={mLeft}
-              y={242}
+              y={246}
               fontSize={10}
               fontFamily="JetBrains Mono, monospace"
               fill={moscaResult.riskLevel === 'MITIGATED' ? '#047857' : '#0f172a'}

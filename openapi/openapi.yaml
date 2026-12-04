@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: Aegis PQC Vault API
-  version: 1.0.0
+  version: 2.0.0
   description: >
     Enterprise Post-Quantum Cryptography (NIST FIPS 203 ML-KEM & FIPS 204 ML-DSA)
-    Migration Analyzer, Mosca HNDL Risk Evaluator, CBOM Auditor, and Zero-Trust Hybrid
-    Envelope KMS API (.NET 10).
+    Migration Analyzer, Mosca HNDL Risk Evaluator, CBOM Auditor, NSA CNSA 2.0 Compliance Scorer,
+    Multi-Epoch Dual-Wrap KMS Rotation Simulator, and Zero-Trust Hybrid Envelope KMS API (.NET 10).
   contact:
     name: Truong Van Tinh
     url: https://github.com/tvt987/aegis-pqc-vault
@@ -147,6 +147,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EnvelopeVerifyResult'
+  /api/v1/pqc/cnsa-compliance:
+    post:
+      summary: Score enterprise readiness against NSA CNSA 2.0 (2025-2033) milestones across five tracks
+      operationId: evaluateCnsaCompliance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CnsaComplianceRequest'
+      responses:
+        '200':
+          description: Milestone readiness score, track gaps, and certification gate status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CnsaComplianceResult'
+  /api/v1/pqc/kms-rotation:
+    post:
+      summary: Simulate multi-epoch dual-wrap KMS zero-downtime key rotation across 100K-100M secrets
+      operationId: simulateKmsRotation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KmsRotationRequest'
+      responses:
+        '200':
+          description: Throughput, cutover duration, transient storage delta, and 5-phase rollback state machine
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KmsRotationResult'
+        '400':
+          description: Unsupported target KEK profile
 components:
   schemas:
     AlgorithmParameterSet:
@@ -351,3 +387,89 @@ components:
         recoveredPlaintext: { type: string, nullable: true }
         keyCommitmentValid: { type: boolean }
         statusMessage: { type: string }
+    CnsaComplianceRequest:
+      type: object
+      properties:
+        evaluationYear: { type: integer, default: 2026, minimum: 2025, maximum: 2035 }
+        softwareSigningCoveragePct: { type: number, default: 45.0 }
+        edgeTlsPqcCoveragePct: { type: number, default: 60.0 }
+        networkingVpnPqcCoveragePct: { type: number, default: 30.0 }
+        osKmsPqcCoveragePct: { type: number, default: 40.0 }
+        symmetricAes256CoveragePct: { type: number, default: 85.0 }
+    CnsaTrackAssessment:
+      type: object
+      properties:
+        trackId: { type: string }
+        trackName: { type: string }
+        targetStandard: { type: string }
+        preferYear: { type: integer }
+        exclusiveYear: { type: integer }
+        weight: { type: number }
+        coveragePct: { type: number }
+        requiredPctAtYear: { type: number }
+        gapPct: { type: number }
+        attainmentScore: { type: number }
+        status: { type: string, enum: [COMPLIANT, AT_RISK, NON_COMPLIANT] }
+    CnsaComplianceResult:
+      type: object
+      properties:
+        evaluationYear: { type: integer }
+        weightedCoveragePct: { type: number }
+        milestoneReadinessScore: { type: number }
+        blockingTracksCount: { type: integer }
+        compliantTracksCount: { type: integer }
+        nextMandatoryDeadlineYear: { type: integer }
+        certificationGate:
+          type: string
+          enum: [CNSA_2_0_READY, TRANSITION_ON_TRACK, REMEDIATION_REQUIRED, AUDIT_BLOCKED]
+        executiveSummary: { type: string }
+        tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/CnsaTrackAssessment'
+    KmsRotationRequest:
+      type: object
+      properties:
+        vaultedSecretsCount: { type: integer, format: int64, default: 10000000 }
+        hsmClusterNodes: { type: integer, default: 8 }
+        targetKekProfile:
+          type: string
+          enum: [HYBRID_X25519_MLKEM768, HYBRID_X25519_MLKEM1024, PURE_MLKEM1024_CNSA]
+          default: HYBRID_X25519_MLKEM1024
+        rewrapBatchSize: { type: integer, default: 1000 }
+        maxBackgroundCpuBudgetPct: { type: number, default: 35.0 }
+        dualWrapSoakHours: { type: integer, default: 24 }
+        simulateCanaryFault: { type: boolean, default: false }
+    KmsRotationPhase:
+      type: object
+      properties:
+        phaseId: { type: string }
+        epochLabel: { type: string }
+        state: { type: string }
+        activeReadEpochs: { type: string }
+        writeMode: { type: string }
+        durationHours: { type: number }
+        rollbackSafe: { type: boolean }
+    KmsRotationResult:
+      type: object
+      properties:
+        vaultedSecretsCount: { type: integer, format: int64 }
+        hsmClusterNodes: { type: integer }
+        targetKekProfile: { type: string }
+        rewrapBatchSize: { type: integer }
+        maxBackgroundCpuBudgetPct: { type: number }
+        dualWrapSoakHours: { type: integer }
+        simulateCanaryFault: { type: boolean }
+        effectiveThroughputSecretsPerSec: { type: number }
+        reencryptionDurationHours: { type: number }
+        totalCutoverHours: { type: number }
+        dualWrapHeaderOverheadBytes: { type: integer }
+        transientStorageOverheadGb: { type: number }
+        zeroDowntimeGuaranteed: { type: boolean }
+        instantRollbackRtoSeconds: { type: integer }
+        rollbackState: { type: string }
+        recommendation: { type: string }
+        phases:
+          type: array
+          items:
+            $ref: '#/components/schemas/KmsRotationPhase'

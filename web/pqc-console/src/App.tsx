@@ -1,13 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { analyzeHandshake, evaluateMoscaRisk } from './engines/pqcEngine';
+import { Lang, UI_COPY } from './i18n/translations';
 import { WorkbenchTabLattice } from './components/WorkbenchTabLattice';
 import { WorkbenchTabWebCrypto } from './components/WorkbenchTabWebCrypto';
 import { WorkbenchTabCbom } from './components/WorkbenchTabCbom';
+import { WorkbenchTabCnsaKms } from './components/WorkbenchTabCnsaKms';
 
-type ActiveTab = 'LATTICE' | 'WEBCRYPTO' | 'CBOM';
+type ActiveTab = 'LATTICE' | 'WEBCRYPTO' | 'CBOM' | 'CNSA_KMS';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('LATTICE');
+  const [lang, setLang] = useState<Lang>('EN');
+  const copy = UI_COPY[lang];
 
   // Shared deterministic engine state
   const [suiteId, setSuiteId] = useState<string>('TLS13_X25519MLKEM768_ECDSA');
@@ -16,6 +20,7 @@ export const App: React.FC = () => {
   const [networkRttMs, setNetworkRttMs] = useState<number>(22);
   const [isIpv6, setIsIpv6] = useState<boolean>(false);
   const [shorAttackActive, setShorAttackActive] = useState<boolean>(false);
+  const [shorQubitCount, setShorQubitCount] = useState<number>(4_000_000);
 
   // Mosca HNDL risk parameters
   const [shelfLifeYears, setShelfLifeYears] = useState<number>(12);
@@ -56,9 +61,7 @@ export const App: React.FC = () => {
             </div>
             <div>
               <h1 className="brand-title">AEGIS PQC VAULT</h1>
-              <p className="brand-subtitle">
-                POST-QUANTUM CRYPTOGRAPHY MIGRATION &amp; ZERO-TRUST KMS WORKBENCH
-              </p>
+              <p className="brand-subtitle">{copy.brandSubtitle}</p>
             </div>
           </div>
 
@@ -75,11 +78,27 @@ export const App: React.FC = () => {
               }`}
             >
               {shorAttackActive && !handshakeResult.isQuantumSafe
-                ? 'SHOR CRQC BREACH ACTIVE'
+                ? copy.statusBreach
                 : handshakeResult.isQuantumSafe
                   ? `ACTIVE: ${handshakeResult.ianaCodePoint}`
-                  : 'CLASSICAL HNDL EXPOSURE'}
+                  : copy.statusClassical}
             </span>
+            <div className="lang-toggle" role="group" aria-label="Language selector">
+              <button
+                type="button"
+                className={`lang-btn ${lang === 'EN' ? 'active' : ''}`}
+                onClick={() => setLang('EN')}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                className={`lang-btn ${lang === 'VI' ? 'active' : ''}`}
+                onClick={() => setLang('VI')}
+              >
+                VI
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -91,21 +110,28 @@ export const App: React.FC = () => {
             className={`tab-btn ${activeTab === 'LATTICE' ? 'active' : ''}`}
             onClick={() => setActiveTab('LATTICE')}
           >
-            01 // 3D LATTICE FORTRESS &amp; HYBRID TLS 1.3
+            {copy.tab01}
           </button>
           <button
             type="button"
             className={`tab-btn ${activeTab === 'WEBCRYPTO' ? 'active' : ''}`}
             onClick={() => setActiveTab('WEBCRYPTO')}
           >
-            02 // LIVE WEBCRYPTO AES-256-GCM &amp; HKDF SEAL LAB
+            {copy.tab02}
           </button>
           <button
             type="button"
             className={`tab-btn ${activeTab === 'CBOM' ? 'active' : ''}`}
             onClick={() => setActiveTab('CBOM')}
           >
-            03 // ENTERPRISE CBOM SCANNER &amp; MIGRATION PLAYBOOK
+            {copy.tab03}
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === 'CNSA_KMS' ? 'active' : ''}`}
+            onClick={() => setActiveTab('CNSA_KMS')}
+          >
+            {copy.tab04}
           </button>
         </div>
       </nav>
@@ -125,6 +151,8 @@ export const App: React.FC = () => {
             setIsIpv6={setIsIpv6}
             shorAttackActive={shorAttackActive}
             setShorAttackActive={setShorAttackActive}
+            shorQubitCount={shorQubitCount}
+            setShorQubitCount={setShorQubitCount}
             shelfLifeYears={shelfLifeYears}
             setShelfLifeYears={setShelfLifeYears}
             migrationYears={migrationYears}
@@ -133,20 +161,28 @@ export const App: React.FC = () => {
             setCrqcHorizonYears={setCrqcHorizonYears}
             handshakeResult={handshakeResult}
             moscaResult={moscaResult}
+            lang={lang}
           />
         )}
 
-        {activeTab === 'WEBCRYPTO' && <WorkbenchTabWebCrypto />}
+        {activeTab === 'WEBCRYPTO' && <WorkbenchTabWebCrypto lang={lang} />}
 
-        {activeTab === 'CBOM' && <WorkbenchTabCbom crqcHorizonYears={crqcHorizonYears} />}
+        {activeTab === 'CBOM' && <WorkbenchTabCbom crqcHorizonYears={crqcHorizonYears} lang={lang} />}
+
+        {activeTab === 'CNSA_KMS' && (
+          <WorkbenchTabCnsaKms
+            lang={lang}
+            handshakeResult={handshakeResult}
+            moscaResult={moscaResult}
+            shorQubitCount={shorQubitCount}
+          />
+        )}
       </main>
 
       <footer className="footer-bar">
         <div className="footer-inner">
-          <span>
-            AEGIS PQC VAULT // DETERMINISTIC .NET 10 + TYPESCRIPT CRYPTO-AGILITY TWIN // ZERO BACKEND COLD-START
-          </span>
-          <span>ARCHITECT: TRUONG VAN TINH (github.com/tvt987/aegis-pqc-vault)</span>
+          <span>{copy.footerLeft}</span>
+          <span>{copy.footerRight}</span>
         </div>
       </footer>
     </div>

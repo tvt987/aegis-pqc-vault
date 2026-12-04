@@ -1,21 +1,22 @@
-# Aegis PQC Vault — NIST FIPS 203 & 204 Migration & Zero-Trust KMS Workbench
+# Aegis PQC Vault (v2.0) — NIST FIPS 203 & 204 Migration, CNSA 2.0 & Zero-Trust KMS Workbench
 
 [![CI & Deploy GitHub Pages](https://github.com/tvt987/aegis-pqc-vault/actions/workflows/ci-and-deploy.yml/badge.svg)](https://github.com/tvt987/aegis-pqc-vault/actions/workflows/ci-and-deploy.yml)
 [![Live Workbench](https://img.shields.io/badge/LIVE_DEMO-GitHub_Pages-1D4ED8?style=flat-square)](https://tvt987.github.io/aegis-pqc-vault/)
-[![Backend](https://img.shields.io/badge/.NET_10-Zero_Warnings-047857?style=flat-square)](services/pqc-vault-dotnet/PqcVault.sln)
-[![Standards](https://img.shields.io/badge/NIST-FIPS_203_%7C_FIPS_204-0F172A?style=flat-square)](docs/ADR-001-Post-Quantum-Crypto-Agility.md)
+[![Backend](https://img.shields.io/badge/.NET_10-47_xUnit_Tests-047857?style=flat-square)](services/pqc-vault-dotnet/PqcVault.sln)
+[![Frontend](https://img.shields.io/badge/Vitest-33_Tests-1D4ED8?style=flat-square)](web/pqc-console/src/engines/pqcEngine.test.ts)
+[![Standards](https://img.shields.io/badge/NIST-FIPS_203_%7C_FIPS_204_%7C_CNSA_2.0-0F172A?style=flat-square)](docs/ADR-002-Dual-Wrap-KMS-Rotation-And-CNSA2.md)
 
 **Live Interactive Workbench:** [https://tvt987.github.io/aegis-pqc-vault/](https://tvt987.github.io/aegis-pqc-vault/)
 
-Aegis PQC Vault is a full-stack enterprise post-quantum cryptography (PQC) migration engineering platform and zero-trust hybrid envelope KMS workbench. It pairs a compiled `.NET 10` cryptographic analysis & AEAD sealing service (`services/pqc-vault-dotnet`) with an exact deterministic TypeScript + Three.js + WebCrypto browser twin (`web/pqc-console`).
+Aegis PQC Vault v2.0 is a full-stack enterprise post-quantum cryptography (PQC) migration engineering platform, NSA CNSA 2.0 compliance engine, and zero-trust dual-wrap KMS workbench. It pairs a compiled `.NET 10` cryptographic analysis & AEAD sealing service (`services/pqc-vault-dotnet`) with an exact deterministic TypeScript + Three.js + WebCrypto browser twin (`web/pqc-console`), complete with an instant **EN / VI bilingual toggle**.
 
 ---
 
-## Core Engineering Capabilities
+## Core Engineering Capabilities (v2.0)
 
-1. **Interactive 3D Lattice Fortress & Shor CRQC Attack Stage (Three.js)**
-   - Visualizes NIST FIPS 203 ML-KEM-768 / ML-KEM-1024 modular lattice geometry ($q = 3329$) shielding the central key vault alongside a classical RSA / X25519 perimeter ring.
-   - Injecting **Shor's CRQC Attack** fractures classical perimeter rings into oscillating crimson shards and siphons harvested traffic on classical suites, while hybrid `X25519MLKEM768` and pure CNSA 2.0 `ML-KEM-1024` suites deflect the quantum beam with zero vault compromise.
+1. **Interactive 3D Lattice Fortress & Dynamic Shor Qubit Scale Stage (Three.js)**
+   - Visualizes NIST FIPS 203 `ML-KEM-768` / `ML-KEM-1024` modular lattice geometry ($q = 3329$) shielding the central key vault alongside a classical RSA / X25519 perimeter ring.
+   - Interactive **Shor Physical Qubit Scale slider** (`2,000 -> 20,000,000` physical qubits, spanning NISQ, Early FTQC, and Gidney-Ekera 8-hour RSA-2048 CRQC) dynamically scales quantum attack beam intensity, classical shard fracture velocity, and the emerald lattice resilience aura.
    - Supports interactive pointer orbit and smooth camera presets (`ISOMETRIC`, `LATTICE CORE`, `TOP`).
 
 2. **TLS 1.3 Wire-Budget, MSS Fragmentation & Mosca HNDL Risk Engine**
@@ -29,7 +30,12 @@ Aegis PQC Vault is a full-stack enterprise post-quantum cryptography (PQC) migra
 
 4. **Enterprise CBOM Auditor & Infrastructure-as-Code Playbook Exporter**
    - Scores enterprise cryptographic assets (`RSA-2048`, `ECDSA-P256`, `SHA-1`, `3DES`, `AES-128-CBC`, `X25519MLKEM768`, `ML-KEM-1024`, `ML-DSA-87`) for Quantum Readiness and NSA CNSA 2.0 compliance.
-   - Generates 1-click downloadable **CycloneDX 1.6 CBOM JSON**, **Nginx 1.27+ / OpenSSL 3.5 Hybrid PQC `ssl_ecdh_curve X25519MLKEM768:X25519`**, and **Envoy Proxy 1.32+ BoringSSL PQC YAML**.
+   - Generates 1-click downloadable **CycloneDX 1.6 CBOM JSON**, **Nginx 1.27+ / OpenSSL 3.5 Hybrid PQC**, and **Envoy Proxy 1.32+ BoringSSL PQC YAML**.
+
+5. **NSA CNSA 2.0 (2025-2033) Compliance Scorer & Multi-Epoch Dual-Wrap KMS Zero-Downtime Rotation (New in v2.0)**
+   - Interactive **NSA CNSA 2.0 (2025 -> 2033)** readiness scorer across all five mandatory tracks (Software/Firmware Signing, Edge TLS, Networking/VPN, OS/KMS, Apps/DB TDE) with live SVG mandate timeline and certification gate evaluation.
+   - **Multi-Epoch Dual-Wrap KMS Rotation Simulator** across `1M -> 100M` vaulted secrets and `1 -> 64` HSM cluster nodes: models effective ML-KEM re-wrap throughput, transient dual-wrap storage delta, soak windows, and **Canary Fault Circuit-Breaker** rollback (`<= 4s` atomic Epoch `N` RTO with zero secret loss).
+   - **1-Click Executive Migration Dossier Exporter**: downloads complete Markdown (`.md`) or machine-readable JSON (`.json`) board-ready dossiers.
 
 ---
 
@@ -50,35 +56,38 @@ Aegis PQC Vault is a full-stack enterprise post-quantum cryptography (PQC) migra
 
 ```text
 aegis-pqc-vault/
-├── .github/workflows/ci-and-deploy.yml       # .NET 10 + Vitest + Vite + GitHub Pages CD
-├── docs/ADR-001-Post-Quantum-Crypto-Agility.md
-├── openapi/openapi.yaml                      # OpenAPI 3.1.0 API specification
+├── .github/workflows/ci-and-deploy.yml                    # .NET 10 + Vitest + Vite + GitHub Pages CD (80 CI tests)
+├── docs/
+│   ├── ADR-001-Post-Quantum-Crypto-Agility.md             # Hybrid X25519MLKEM768 + Key-Committed AEAD ADR
+│   └── ADR-002-Dual-Wrap-KMS-Rotation-And-CNSA2.md        # Multi-Epoch Dual-Wrap KMS & CNSA 2.0 Enforcement ADR
+├── openapi/openapi.yaml                                   # OpenAPI 3.1.0 API specification (v2.0.0)
 ├── docker-compose.yml
-├── services/pqc-vault-dotnet/                # .NET 10 Backend (<TreatWarningsAsErrors>true)
+├── services/pqc-vault-dotnet/                             # .NET 10 Backend (<TreatWarningsAsErrors>true)
 │   ├── Dockerfile
 │   ├── PqcVault.sln
-│   ├── src/PqcVault.Core/                    # FIPS catalog, Handshake, Mosca, CBOM, AEAD engines
-│   ├── src/PqcVault.Api/                     # Minimal API endpoints (/health, /api/v1/pqc/*)
-│   └── tests/PqcVault.Tests/                 # 30 xUnit unit & WebApplicationFactory integration tests
-└── web/pqc-console/                          # React 18 + TypeScript + Three.js + Vitest Workbench
-    ├── vite.config.ts                        # base: '/aegis-pqc-vault/', vendor-three chunk split
+│   ├── src/PqcVault.Core/                                 # FIPS catalog, Handshake, Mosca, CBOM, CNSA 2.0, KMS Rotation, AEAD
+│   ├── src/PqcVault.Api/                                  # Minimal API endpoints (/health, /api/v1/pqc/*)
+│   └── tests/PqcVault.Tests/                              # 47 xUnit unit & WebApplicationFactory integration tests
+└── web/pqc-console/                                       # React 18 + TypeScript + Three.js + Vitest Workbench
+    ├── vite.config.ts                                     # base: '/aegis-pqc-vault/', vendor-three chunk split
     └── src/
-        ├── engines/                          # Exact TS twin + native WebCrypto lab + 21 Vitest tests
-        └── components/                       # 3D Lattice Stage, SVG Charts, 3 Workbench Tabs
+        ├── i18n/                                          # Bilingual EN / VI dictionary
+        ├── engines/                                       # Exact TS twin + native WebCrypto lab + 33 Vitest tests
+        └── components/                                    # 3D Lattice Stage, SVG Charts, 4 Workbench Tabs
 ```
 
 ---
 
 ## Quick Start
 
-### 1. Run .NET 10 Backend & 30 xUnit Tests
+### 1. Run .NET 10 Backend & 47 xUnit Tests
 ```bash
 cd services/pqc-vault-dotnet
 dotnet test PqcVault.sln -c Release
 dotnet run --project src/PqcVault.Api/PqcVault.Api.csproj
 ```
 
-### 2. Run Frontend Console & 21 Vitest Tests
+### 2. Run Frontend Console & 33 Vitest Tests
 ```bash
 cd web/pqc-console
 npm ci

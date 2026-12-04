@@ -16,8 +16,15 @@ app.UseCors();
 app.MapGet("/health", () => Results.Ok(new
 {
     status = "healthy",
+    version = "2.0.0",
     service = "aegis-pqc-vault-api",
-    standards = new[] { "NIST FIPS 203 (ML-KEM)", "NIST FIPS 204 (ML-DSA)", "RFC 8446 / IETF X25519MLKEM768" },
+    standards = new[]
+    {
+        "NIST FIPS 203 (ML-KEM)",
+        "NIST FIPS 204 (ML-DSA)",
+        "NSA CNSA 2.0 (2025-2033)",
+        "RFC 8446 / IETF X25519MLKEM768"
+    },
     timestampUtc = DateTimeOffset.UtcNow
 }));
 
@@ -73,6 +80,25 @@ app.MapPost("/api/v1/pqc/envelope-verify", (EnvelopeVerifyRequest request) =>
 {
     var result = EnvelopeCryptoEngine.VerifyAndUnseal(request);
     return Results.Ok(result);
+});
+
+app.MapPost("/api/v1/pqc/cnsa-compliance", (CnsaComplianceRequest request) =>
+{
+    var result = CnsaComplianceEngine.Evaluate(request);
+    return Results.Ok(result);
+});
+
+app.MapPost("/api/v1/pqc/kms-rotation", (KmsRotationRequest request) =>
+{
+    try
+    {
+        var result = KmsRotationEngine.Simulate(request);
+        return Results.Ok(result);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
 });
 
 app.Run();

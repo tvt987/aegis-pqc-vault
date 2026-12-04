@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { classifyShorQubitScale } from '../engines/pqcEngine';
+import { Lang, UI_COPY } from '../i18n/translations';
 
 export type CameraPreset = 'ISOMETRIC' | 'LATTICE_CORE' | 'TOP';
 
@@ -9,9 +11,12 @@ interface LatticeFortress3DProps {
   isHybrid: boolean;
   nistCategory: number;
   shorAttackActive: boolean;
+  shorQubitCount: number;
+  setShorQubitCount: (qubits: number) => void;
   fragmentationRisk: 'NONE' | 'MODERATE' | 'HIGH';
   clientHelloBytes: number;
   totalHandshakeBytes: number;
+  lang: Lang;
 }
 
 const CAMERA_TARGETS: Record<CameraPreset, THREE.Vector3> = {
@@ -20,25 +25,49 @@ const CAMERA_TARGETS: Record<CameraPreset, THREE.Vector3> = {
   TOP: new THREE.Vector3(0.01, 9.8, 1.4)
 };
 
+const LOG_MIN_QUBITS = Math.log10(2_000);
+const LOG_MAX_QUBITS = Math.log10(20_000_000);
+
+function qubitsToSlider(qubits: number): number {
+  const clamped = Math.max(2_000, Math.min(20_000_000, qubits));
+  return Math.round(((Math.log10(clamped) - LOG_MIN_QUBITS) / (LOG_MAX_QUBITS - LOG_MIN_QUBITS)) * 1000);
+}
+
+function sliderToQubits(sliderVal: number): number {
+  const frac = Math.max(0, Math.min(1, sliderVal / 1000));
+  const raw = 10 ** (LOG_MIN_QUBITS + frac * (LOG_MAX_QUBITS - LOG_MIN_QUBITS));
+  if (raw < 10_000) return Math.round(raw / 500) * 500;
+  if (raw < 100_000) return Math.round(raw / 5_000) * 5_000;
+  if (raw < 1_000_000) return Math.round(raw / 25_000) * 25_000;
+  return Math.round(raw / 250_000) * 250_000;
+}
+
 export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
   suiteId,
   isQuantumSafe,
   isHybrid,
   nistCategory,
   shorAttackActive,
+  shorQubitCount,
+  setShorQubitCount,
   fragmentationRisk,
   clientHelloBytes,
-  totalHandshakeBytes
+  totalHandshakeBytes,
+  lang
 }) => {
+  const copy = UI_COPY[lang];
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('ISOMETRIC');
   const [webglUnavailable, setWebglUnavailable] = useState(false);
+
+  const qubitThreat = useMemo(() => classifyShorQubitScale(shorQubitCount), [shorQubitCount]);
 
   const liveStateRef = useRef({
     isQuantumSafe,
     isHybrid,
     nistCategory,
     shorAttackActive,
+    qubitIntensity: qubitThreat.intensityNorm,
     cameraPreset
   });
 
@@ -48,9 +77,10 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
       isHybrid,
       nistCategory,
       shorAttackActive,
+      qubitIntensity: qubitThreat.intensityNorm,
       cameraPreset
     };
-  }, [isQuantumSafe, isHybrid, nistCategory, shorAttackActive, cameraPreset]);
+  }, [isQuantumSafe, isHybrid, nistCategory, shorAttackActive, qubitThreat.intensityNorm, cameraPreset]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -69,7 +99,7 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     renderer.setClearColor(0x000000, 0);
-    container.innerHTML = '';
+    container.replaceChildren();
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -110,10 +140,9 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     rootGroup.add(coreMesh);
 
-    const coreWire = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.OctahedronGeometry(0.95, 1)),
-      new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.3 })
-    );
+    const coreWireGeo = new THREE.EdgesGeometry(new THREE.OctahedronGeometry(0.95, 1));
+    const coreWireMat = new THREE.LineBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.3 });
+    const coreWire = new THREE.LineSegments(coreWireGeo, coreWireMat);
     rootGroup.add(coreWire);
 
     // 2. Module-Lattice Crystal Fortress (NIST FIPS 203 ML-KEM-768/1024 Geometry)
@@ -121,15 +150,13 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     rootGroup.add(latticeGroup);
 
     const latticeShellGeo = new THREE.IcosahedronGeometry(2.15, 1);
+    const latticeWireGeo = new THREE.EdgesGeometry(latticeShellGeo);
     const latticeWireMat = new THREE.LineBasicMaterial({
       color: 0x1d4ed8,
       transparent: true,
       opacity: 0.72
     });
-    const latticeWire = new THREE.LineSegments(
-      new THREE.EdgesGeometry(latticeShellGeo),
-      latticeWireMat
-    );
+    const latticeWire = new THREE.LineSegments(latticeWireGeo, latticeWireMat);
     latticeGroup.add(latticeWire);
 
     const latticeFacetMat = new THREE.MeshPhysicalMaterial({
@@ -142,6 +169,17 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     });
     const latticeFacetMesh = new THREE.Mesh(latticeShellGeo, latticeFacetMat);
     latticeGroup.add(latticeFacetMesh);
+
+    // 2b. Lattice Resilience Aura Halo (intensifies dynamically under high-qubit Shor attack)
+    const auraGeo = new THREE.IcosahedronGeometry(2.42, 1);
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: 0x059669,
+      transparent: true,
+      opacity: 0.0,
+      wireframe: true
+    });
+    const auraMesh = new THREE.Mesh(auraGeo, auraMat);
+    latticeGroup.add(auraMesh);
 
     // Lattice Vector Point Cloud (q = 3329 modular nodes)
     const posAttr = latticeShellGeo.attributes.position;
@@ -176,7 +214,8 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     rootGroup.add(rsaRingGroup);
 
     const shardCount = 18;
-    const rsaShards: { mesh: THREE.Mesh; baseAngle: number; basePos: THREE.Vector3 }[] = [];
+    const rsaShards: { mesh: THREE.Mesh; baseAngle: number }[] = [];
+    const segGeo = new THREE.BoxGeometry(0.92, 0.16, 0.24);
     const shardMat = new THREE.MeshStandardMaterial({
       color: 0x475569,
       emissive: 0x1e293b,
@@ -188,21 +227,20 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     const ringRadius = 3.25;
     for (let i = 0; i < shardCount; i += 1) {
       const angle = (i / shardCount) * Math.PI * 2;
-      const segGeo = new THREE.BoxGeometry(0.92, 0.16, 0.24);
       const segMesh = new THREE.Mesh(segGeo, shardMat);
       const bx = Math.cos(angle) * ringRadius;
       const bz = Math.sin(angle) * ringRadius;
       segMesh.position.set(bx, 0, bz);
       segMesh.rotation.y = -angle + Math.PI / 2;
       rsaRingGroup.add(segMesh);
-      rsaShards.push({ mesh: segMesh, baseAngle: angle, basePos: new THREE.Vector3(bx, 0, bz) });
+      rsaShards.push({ mesh: segMesh, baseAngle: angle });
     }
 
-    // 4. Shor's Algorithm Quantum Fourier Attack Beam (visible when attack injected)
+    // 4. Shor's Algorithm Quantum Fourier Attack Beam (scaled by physical qubit count)
     const beamGroup = new THREE.Group();
     scene.add(beamGroup);
 
-    const beamGeo = new THREE.CylinderGeometry(0.06, 0.38, 6.2, 20, 1, true);
+    const beamGeo = new THREE.CylinderGeometry(0.06, 0.42, 6.2, 20, 1, true);
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0xdc2626,
       transparent: true,
@@ -213,7 +251,7 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     beamMesh.position.set(0, 3.1, 0);
     beamGroup.add(beamMesh);
 
-    const shorRingGeo = new THREE.TorusGeometry(1.5, 0.04, 12, 48);
+    const shorRingGeo = new THREE.TorusGeometry(1.5, 0.045, 12, 48);
     const shorRingMat = new THREE.MeshBasicMaterial({
       color: 0xdc2626,
       transparent: true,
@@ -224,7 +262,7 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     shorRing.position.y = 3.5;
     beamGroup.add(shorRing);
 
-    // 5. Orbiting TLS Handshake Data Packets (deflected emerald/cobalt or harvested crimson)
+    // 5. Orbiting TLS Handshake Data Packets
     const packetCount = 48;
     const packetPositions = new Float32Array(packetCount * 3);
     const packetPhases = new Float32Array(packetCount);
@@ -283,6 +321,12 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     };
     window.addEventListener('resize', onResize);
 
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(onResize);
+      resizeObserver.observe(container);
+    }
+
     const clock = new THREE.Clock();
     let frameId = 0;
     let fractureFactor = 0;
@@ -291,6 +335,7 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
       frameId = window.requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
       const state = liveStateRef.current;
+      const qIntensity = state.qubitIntensity;
 
       // Smooth camera transition to active preset
       const targetPos = CAMERA_TARGETS[state.cameraPreset];
@@ -311,14 +356,14 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
       latticeGroup.rotation.y = -t * 0.24;
       latticeGroup.rotation.z = Math.sin(t * 0.6) * 0.08;
 
-      // Fracture progression under Shor CRQC Attack
-      const targetFracture = state.shorAttackActive ? 1.0 : 0.0;
+      // Fracture progression under Shor CRQC Attack scaled by Qubit intensity
+      const targetFracture = state.shorAttackActive ? 0.45 + qIntensity * 0.75 : 0.0;
       fractureFactor += (targetFracture - fractureFactor) * 0.08;
 
       const coreBreached = state.shorAttackActive && !state.isQuantumSafe;
 
       // Update classical RSA/X25519 ring shards
-      rsaRingGroup.rotation.y = t * 0.22;
+      rsaRingGroup.rotation.y = t * (0.22 + (state.shorAttackActive ? qIntensity * 0.35 : 0));
       rsaRingGroup.rotation.z = Math.sin(t * 0.4) * 0.1;
 
       if (state.shorAttackActive) {
@@ -330,9 +375,9 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
       }
 
       rsaShards.forEach((shard, idx) => {
-        const radialBurst = fractureFactor * (0.75 + (idx % 3) * 0.35);
+        const radialBurst = fractureFactor * (0.7 + (idx % 3) * 0.34);
         const verticalJitter =
-          fractureFactor * Math.sin(t * 6.5 + idx * 1.4) * 0.48;
+          fractureFactor * Math.sin(t * (5.5 + qIntensity * 4.5) + idx * 1.4) * (0.36 + qIntensity * 0.28);
         const r = ringRadius + radialBurst;
         shard.mesh.position.set(
           Math.cos(shard.baseAngle) * r,
@@ -343,17 +388,18 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
         shard.mesh.rotation.z = fractureFactor * Math.cos(t * 2.8 + idx) * 0.7;
       });
 
-      // Update Vault Core & Lattice Shield colors
+      // Update Vault Core, Lattice Shield & Resilience Aura
       if (coreBreached) {
         coreMat.color.lerp(new THREE.Color(0xdc2626), 0.12);
         coreMat.emissive.lerp(new THREE.Color(0xdc2626), 0.12);
-        coreMat.emissiveIntensity = 0.45 + Math.sin(t * 10) * 0.2;
-        const pulse = 1 + Math.sin(t * 9) * 0.08;
+        coreMat.emissiveIntensity = 0.4 + qIntensity * 0.3 + Math.sin(t * (8 + qIntensity * 6)) * 0.2;
+        const pulse = 1 + Math.sin(t * 9) * (0.05 + qIntensity * 0.06);
         coreMesh.scale.set(pulse, pulse, pulse);
+        auraMat.opacity += (0.0 - auraMat.opacity) * 0.12;
       } else if (state.isQuantumSafe) {
         coreMat.color.lerp(new THREE.Color(0x047857), 0.12);
         coreMat.emissive.lerp(new THREE.Color(0x047857), 0.12);
-        coreMat.emissiveIntensity = state.shorAttackActive ? 0.52 : 0.26;
+        coreMat.emissiveIntensity = state.shorAttackActive ? 0.38 + qIntensity * 0.38 : 0.26;
         coreMesh.scale.set(1, 1, 1);
 
         latticeWireMat.color.lerp(
@@ -364,26 +410,43 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
           new THREE.Color(state.shorAttackActive ? 0x047857 : 0x1d4ed8),
           0.1
         );
-        latticeFacetMat.opacity = state.shorAttackActive ? 0.22 : 0.11;
+        latticeFacetMat.opacity = state.shorAttackActive ? 0.16 + qIntensity * 0.14 : 0.11;
         nodeMat.color.lerp(new THREE.Color(state.shorAttackActive ? 0x059669 : 0x1d4ed8), 0.1);
+
+        // Resilience aura glows stronger as physical qubit scale rises
+        const targetAuraOpacity = state.shorAttackActive
+          ? 0.14 + qIntensity * 0.28 + Math.sin(t * (5 + qIntensity * 6)) * 0.05
+          : 0.04;
+        auraMat.opacity += (targetAuraOpacity - auraMat.opacity) * 0.1;
+        const auraScale = 1 + (state.shorAttackActive ? (0.03 + qIntensity * 0.07) * Math.sin(t * 4) : 0);
+        auraMesh.scale.setScalar(auraScale);
+        auraMesh.rotation.y = t * 0.32;
       } else {
         coreMat.color.lerp(new THREE.Color(0x1d4ed8), 0.1);
         coreMat.emissive.lerp(new THREE.Color(0x1d4ed8), 0.1);
         coreMat.emissiveIntensity = 0.2;
         coreMesh.scale.set(1, 1, 1);
+        auraMat.opacity += (0.0 - auraMat.opacity) * 0.12;
       }
 
       coreMesh.rotation.y = t * 0.7;
       coreWire.rotation.y = -t * 0.45;
 
-      // Update Shor CRQC Quantum Beam
-      const beamAlpha = state.shorAttackActive ? 0.28 + Math.sin(t * 8) * 0.08 : 0.0;
+      // Update Shor CRQC Quantum Beam (dynamically scaled by Qubit Scale slider)
+      const beamScale = 0.65 + qIntensity * 1.35;
+      beamMesh.scale.set(beamScale, 1, beamScale);
+      const beamAlpha = state.shorAttackActive
+        ? 0.18 + qIntensity * 0.34 + Math.sin(t * (6 + qIntensity * 8)) * 0.07
+        : 0.0;
       beamMat.opacity += (beamAlpha - beamMat.opacity) * 0.12;
-      shorRingMat.opacity += ((state.shorAttackActive ? 0.72 : 0.0) - shorRingMat.opacity) * 0.12;
+      shorRingMat.opacity +=
+        ((state.shorAttackActive ? 0.45 + qIntensity * 0.45 : 0.0) - shorRingMat.opacity) * 0.12;
       shorRing.position.y = state.isQuantumSafe
-        ? 2.25 + Math.abs(Math.sin(t * 4)) * 0.65 // deflected off lattice crystal
-        : 0.3 + Math.abs(Math.sin(t * 5)) * 2.4; // penetrates classical core
-      shorRing.scale.setScalar(state.isQuantumSafe ? 1.15 : 0.72);
+        ? 2.28 + Math.abs(Math.sin(t * (3.5 + qIntensity * 3))) * 0.65
+        : 0.3 + Math.abs(Math.sin(t * (4 + qIntensity * 3.5))) * 2.4;
+      shorRing.scale.setScalar(
+        (state.isQuantumSafe ? 1.15 : 0.72) * (0.85 + qIntensity * 0.35)
+      );
 
       // Update TLS Packet Particles
       const posArr = packetGeo.attributes.position.array as Float32Array;
@@ -391,11 +454,10 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
         coreBreached ? 0xdc2626 : state.isQuantumSafe ? 0x047857 : 0x1d4ed8
       );
       for (let i = 0; i < packetCount; i += 1) {
-        const angle = packetPhases[i] + t * (coreBreached ? 1.8 : 0.9);
+        const angle = packetPhases[i] + t * (coreBreached ? 1.5 + qIntensity * 1.2 : 0.9);
         const rad = packetRadii[i];
         if (coreBreached) {
-          // Harvest-Now-Decrypt-Later upward siphon stream
-          const climb = ((t * 1.4 + i * 0.13) % 4.4) - 1.2;
+          const climb = ((t * (1.2 + qIntensity * 0.9) + i * 0.13) % 4.4) - 1.2;
           const spiralR = Math.max(0.25, 1.3 - climb * 0.2);
           posArr[i * 3] = Math.cos(angle * 2) * spiralR;
           posArr[i * 3 + 1] = climb;
@@ -419,18 +481,43 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('resize', onResize);
+      resizeObserver?.disconnect();
+      coreGeo.dispose();
+      coreMat.dispose();
+      coreWireGeo.dispose();
+      coreWireMat.dispose();
+      latticeShellGeo.dispose();
+      latticeWireGeo.dispose();
+      latticeWireMat.dispose();
+      latticeFacetMat.dispose();
+      auraGeo.dispose();
+      auraMat.dispose();
+      nodeGeo.dispose();
+      nodeMat.dispose();
+      segGeo.dispose();
+      shardMat.dispose();
+      beamGeo.dispose();
+      beamMat.dispose();
+      shorRingGeo.dispose();
+      shorRingMat.dispose();
+      packetGeo.dispose();
+      packetMat.dispose();
       renderer.dispose();
     };
   }, []);
 
   const isBreached = shorAttackActive && !isQuantumSafe;
+  const tierLabel =
+    qubitThreat.tier === 'CRQC_RSA2048_BROKEN'
+      ? copy.shorTierCrqc
+      : qubitThreat.tier === 'EARLY_FTQC_ECC_RISK'
+        ? copy.shorTierFtqc
+        : copy.shorTierNisq;
 
   return (
     <div className="panel">
       <div className="panel-header">
-        <h2 className="panel-title">
-          3D LATTICE KEY-EXCHANGE FORTRESS // LIVE SHOR CRQC QUANTUM THREAT STAGE
-        </h2>
+        <h2 className="panel-title">{copy.stageTitle}</h2>
         <div className="btn-row">
           {(['ISOMETRIC', 'LATTICE_CORE', 'TOP'] as CameraPreset[]).map((preset) => (
             <button
@@ -443,6 +530,40 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Shor Physical Qubit Scale Slider (2,000 -> 20,000,000 Physical Qubits) */}
+      <div className="qubit-control-bar">
+        <div className="qubit-slider-wrap">
+          <div className="control-label" style={{ marginBottom: 2 }}>
+            <span>{copy.shorQubitScaleLabel}</span>
+            <span className="control-val">
+              {qubitThreat.physicalQubits.toLocaleString()} QUBITS ({copy.shorQubitLogical}:{' '}
+              ~{qubitThreat.estimatedLogicalQubits.toLocaleString()})
+            </span>
+          </div>
+          <input
+            type="range"
+            aria-label="Shor physical qubit scale"
+            className="range-input"
+            min={0}
+            max={1000}
+            step={5}
+            value={qubitsToSlider(shorQubitCount)}
+            onChange={(e) => setShorQubitCount(sliderToQubits(Number(e.target.value)))}
+          />
+        </div>
+        <span
+          className={`spec-pill ${
+            qubitThreat.tier === 'CRQC_RSA2048_BROKEN'
+              ? 'crimson'
+              : qubitThreat.tier === 'EARLY_FTQC_ECC_RISK'
+                ? 'amber'
+                : 'cobalt'
+          }`}
+        >
+          {tierLabel}
+        </span>
       </div>
 
       <div className="scene-stage">
@@ -517,19 +638,19 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
             {isBreached
               ? 'ALERT: SHOR CRQC BREACH — CLASSICAL RING SHATTERED'
               : shorAttackActive && isQuantumSafe
-                ? `LATTICE SHIELD INTACT (NIST CAT ${nistCategory}) — SHOR BEAM DEFLECTED`
+                ? `LATTICE SHIELD INTACT (NIST CAT ${nistCategory}) — BEAM DEFLECTED`
                 : isQuantumSafe
                   ? `POST-QUANTUM LATTICE ARMED (NIST CAT ${nistCategory})`
-                  : 'CLASSICAL RING ONLY — EXPOSED TO HNDL INTERCEPTION'}
+                  : 'CLASSICAL RING ONLY — EXPOSED TO HNDL'}
           </div>
         </div>
 
         <div className="scene-overlay-bottom">
-          <div className="scene-hud-box" style={{ color: '#475569' }}>
-            DRAG VIEWPORT TO ORBIT // OUTER RING: CLASSICAL X25519-RSA // INNER CRYSTAL: FIPS 203 ML-KEM
+          <div className="scene-hud-box scene-hud-drag-hint" style={{ color: '#475569' }}>
+            {copy.dragHint}
           </div>
           <div className="scene-hud-box">
-            FRAGMENTATION:{' '}
+            {copy.fragLabel}{' '}
             <strong
               style={{
                 color:
@@ -553,16 +674,16 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
       >
         <span>
           {isBreached
-            ? 'QUANTUM DECRYPTION ACTIVE: Shor period-finding collapses RSA/X25519 private keys; recorded traffic siphoned.'
+            ? `QUANTUM DECRYPTION ACTIVE (${qubitThreat.physicalQubits.toLocaleString()} QUBITS): Shor period-finding collapses RSA/X25519 keys; recorded traffic siphoned.`
             : shorAttackActive && isQuantumSafe
               ? isHybrid
-                ? 'HYBRID DEFENSE VERIFIED: Classical X25519 outer ring fractured by CRQC, while ML-KEM-768 lattice inner shield preserved session confidentiality.'
-                : 'CNSA 2.0 PURE LATTICE VERIFIED: ML-KEM-1024 Category 5 fortress absorbs CRQC attack with zero key leakage.'
+                ? `HYBRID DEFENSE VERIFIED (${qubitThreat.physicalQubits.toLocaleString()} QUBITS): Classical outer ring fractured while ML-KEM-768 lattice shield preserved confidentiality.`
+                : `CNSA 2.0 PURE LATTICE VERIFIED (${qubitThreat.physicalQubits.toLocaleString()} QUBITS): ML-KEM-1024 Cat 5 fortress absorbs CRQC beam with zero leakage.`
               : isQuantumSafe
-                ? 'CRYPTO-AGILE POSTURE READY: Toggle INJECT SHOR CRQC ATTACK to verify lattice resilience under fault-tolerant quantum cryptanalysis.'
+                ? 'CRYPTO-AGILE POSTURE READY: Scale physical qubits & toggle INJECT SHOR CRQC ATTACK to verify lattice resilience.'
                 : 'PRE-QUANTUM BASELINE: Traffic intercepted today can be stored and retroactively decrypted once CRQC horizon Z is crossed.'}
         </span>
-        <span className="mono" style={{ fontWeight: 700 }}>
+        <span className="mono nowrap" style={{ fontWeight: 700 }}>
           {isQuantumSafe ? 'FIPS 203 PROTECTED' : 'HNDL VULNERABLE'}
         </span>
       </div>

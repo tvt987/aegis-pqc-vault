@@ -7,8 +7,10 @@ import {
   sealHybridEnvelope,
   verifyAndUnsealHybridEnvelope
 } from '../engines/webCryptoLab';
+import { Lang, UI_COPY } from '../i18n/translations';
 
-export const WorkbenchTabWebCrypto: React.FC = () => {
+export const WorkbenchTabWebCrypto: React.FC<{ lang: Lang }> = ({ lang }) => {
+  const copy = UI_COPY[lang];
   const [keyId, setKeyId] = useState('kms-mlkem768-zurich-prod-01');
   const [tenantId, setTenantId] = useState('swiss-clearing-core');
   const [suiteId, setSuiteId] = useState('X25519MLKEM768');
@@ -106,17 +108,17 @@ export const WorkbenchTabWebCrypto: React.FC = () => {
       {/* KPI Telemetry Strip */}
       <div className="kpi-grid">
         <div className="kpi-card accent-cobalt">
-          <div className="kpi-label">LIVE ENGINE</div>
+          <div className="kpi-label">{copy.wcKpiEngine}</div>
           <div className="kpi-value">WEBCRYPTO</div>
           <div className="kpi-meta">NATIVE crypto.subtle HARDWARE AES-NI</div>
         </div>
         <div className="kpi-card accent-cobalt">
-          <div className="kpi-label">HYBRID KDF COMBINER</div>
+          <div className="kpi-label">{copy.wcKpiKdf}</div>
           <div className="kpi-value">HKDF-SHA256</div>
           <div className="kpi-meta">IKM = X25519(32B) || ML-KEM(32B)</div>
         </div>
         <div className="kpi-card accent-emerald">
-          <div className="kpi-label">SYMMETRIC AEAD</div>
+          <div className="kpi-label">{copy.wcKpiAead}</div>
           <div className="kpi-value">AES-256-GCM</div>
           <div className="kpi-meta">96-BIT NONCE / 128-BIT TAG / POST-GROVER 128b</div>
         </div>
@@ -125,7 +127,7 @@ export const WorkbenchTabWebCrypto: React.FC = () => {
             verifyResult?.verified ? 'accent-emerald' : 'accent-crimson'
           }`}
         >
-          <div className="kpi-label">AEAD INTEGRITY STATUS</div>
+          <div className="kpi-label">{copy.wcKpiIntegrity}</div>
           <div className="kpi-value">{verifyResult?.verified ? 'VERIFIED' : 'REJECTED'}</div>
           <div className="kpi-meta">
             ROUNDTRIP: {latencyMs.toFixed(2)} ms | FAULT: {tamperMode}
@@ -137,9 +139,9 @@ export const WorkbenchTabWebCrypto: React.FC = () => {
         {/* Left: Input Controls & Hybrid Shared Secrets */}
         <div className="panel">
           <div className="panel-header">
-            <h2 className="panel-title">01 // ZERO-TRUST ENVELOPE SEALING INPUT</h2>
+            <h2 className="panel-title">{copy.wcInputTitle}</h2>
             <button type="button" className="btn sm" onClick={() => void handleRotateSecrets()}>
-              ROTATE 256-BIT KEM SECRETS
+              {copy.wcRotateSecrets}
             </button>
           </div>
           <div className="panel-body">
@@ -229,28 +231,28 @@ export const WorkbenchTabWebCrypto: React.FC = () => {
 
             <div className="btn-row">
               <button type="button" className="btn primary" onClick={() => void runSeal()}>
-                SEAL &amp; VERIFY HYBRID ENVELOPE
+                {copy.wcSealVerify}
               </button>
               <button
                 type="button"
                 className="btn danger-outline"
                 onClick={() => void handleTamperCiphertext()}
               >
-                FLIP 1 BIT IN CIPHERTEXT
+                {copy.wcFlipBit}
               </button>
               <button
                 type="button"
                 className="btn danger-outline"
                 onClick={() => void handleTamperAad()}
               >
-                MUTATE AAD TENANT
+                {copy.wcMutateAad}
               </button>
               <button
                 type="button"
                 className="btn danger-outline"
                 onClick={() => void handleTamperCommitment()}
               >
-                FORGE KEY-COMMITMENT HMAC
+                {copy.wcForgeHmac}
               </button>
             </div>
           </div>
@@ -259,7 +261,7 @@ export const WorkbenchTabWebCrypto: React.FC = () => {
         {/* Right: Cryptographic Envelope Telemetry & Live Verification Trace */}
         <div className="panel">
           <div className="panel-header">
-            <h2 className="panel-title">02 // SEALED WIRE ENVELOPE &amp; AEAD AUDIT TRACE</h2>
+            <h2 className="panel-title">{copy.wcOutputTitle}</h2>
             {verifyResult && (
               <span className={`severity-badge ${verifyResult.verified ? 'COMPLIANT' : 'CRITICAL'}`}>
                 {verifyResult.verified ? 'AUTH TAG VALID' : 'TAMPER DETECTED'}
@@ -270,14 +272,8 @@ export const WorkbenchTabWebCrypto: React.FC = () => {
             {envelope && verifyResult ? (
               <>
                 <div
-                  className="hex-field"
-                  style={{
-                    marginBottom: 12,
-                    background: verifyResult.verified ? '#ecfdf5' : '#fef2f2',
-                    borderColor: verifyResult.verified ? '#a7f3d0' : '#fecaca',
-                    color: verifyResult.verified ? '#047857' : '#dc2626',
-                    fontWeight: 600
-                  }}
+                  className={`callout-box ${verifyResult.verified ? 'safe' : 'breach'}`}
+                  style={{ marginBottom: 12, fontWeight: 600 }}
                 >
                   {verifyResult.statusMessage}
                 </div>

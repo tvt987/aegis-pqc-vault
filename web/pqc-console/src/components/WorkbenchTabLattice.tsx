@@ -5,6 +5,7 @@ import {
   NIST_FIPS_PRIMITIVES,
   TLS_SUITE_LIST
 } from '../engines/pqcEngine';
+import { Lang, UI_COPY } from '../i18n/translations';
 import { LatticeFortress3D } from './LatticeFortress3D';
 import { HandshakeMoscaChart } from './HandshakeMoscaChart';
 
@@ -21,6 +22,8 @@ interface WorkbenchTabLatticeProps {
   setIsIpv6: (v: boolean) => void;
   shorAttackActive: boolean;
   setShorAttackActive: (v: boolean) => void;
+  shorQubitCount: number;
+  setShorQubitCount: (v: number) => void;
   shelfLifeYears: number;
   setShelfLifeYears: (v: number) => void;
   migrationYears: number;
@@ -29,6 +32,7 @@ interface WorkbenchTabLatticeProps {
   setCrqcHorizonYears: (v: number) => void;
   handshakeResult: HandshakeAnalysisResult;
   moscaResult: MoscaRiskResult;
+  lang: Lang;
 }
 
 export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
@@ -44,6 +48,8 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
   setIsIpv6,
   shorAttackActive,
   setShorAttackActive,
+  shorQubitCount,
+  setShorQubitCount,
   shelfLifeYears,
   setShelfLifeYears,
   migrationYears,
@@ -51,8 +57,11 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
   crqcHorizonYears,
   setCrqcHorizonYears,
   handshakeResult,
-  moscaResult
+  moscaResult,
+  lang
 }) => {
+  const copy = UI_COPY[lang];
+
   const applyPreset = (preset: 'CLOUDFLARE_2026' | 'LEGACY_BREACH' | 'CNSA_VAULT' | 'VPN_MTU') => {
     if (preset === 'CLOUDFLARE_2026') {
       setSuiteId('TLS13_X25519MLKEM768_ECDSA');
@@ -63,6 +72,7 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
       setShelfLifeYears(10);
       setMigrationYears(2.5);
       setCrqcHorizonYears(9);
+      setShorQubitCount(4_000_000);
       setShorAttackActive(false);
     } else if (preset === 'LEGACY_BREACH') {
       setSuiteId('TLS13_RSA2048_LEGACY');
@@ -73,6 +83,7 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
       setShelfLifeYears(15);
       setMigrationYears(3.5);
       setCrqcHorizonYears(9);
+      setShorQubitCount(20_000_000);
       setShorAttackActive(true);
     } else if (preset === 'CNSA_VAULT') {
       setSuiteId('TLS13_MLKEM1024_MLDSA87');
@@ -83,6 +94,7 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
       setShelfLifeYears(25);
       setMigrationYears(3);
       setCrqcHorizonYears(8);
+      setShorQubitCount(20_000_000);
       setShorAttackActive(true);
     } else {
       setSuiteId('TLS13_X25519MLKEM768_MLDSA65');
@@ -93,6 +105,7 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
       setShelfLifeYears(12);
       setMigrationYears(3);
       setCrqcHorizonYears(9);
+      setShorQubitCount(2_000_000);
       setShorAttackActive(false);
     }
   };
@@ -102,18 +115,18 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
       {/* Scenario Presets + Shor Attack Trigger */}
       <div className="preset-strip">
         <div className="btn-row" style={{ alignItems: 'center' }}>
-          <span className="preset-label">SCENARIO PRESETS:</span>
+          <span className="preset-label">{copy.scenarioPresets}</span>
           <button type="button" className="btn sm" onClick={() => applyPreset('CLOUDFLARE_2026')}>
-            IETF HYBRID EDGE (2026)
+            {copy.presetHybridEdge}
           </button>
           <button type="button" className="btn sm" onClick={() => applyPreset('LEGACY_BREACH')}>
-            LEGACY RSA-2048 HNDL BREACH
+            {copy.presetLegacyBreach}
           </button>
           <button type="button" className="btn sm" onClick={() => applyPreset('CNSA_VAULT')}>
-            CNSA 2.0 CAT-5 VAULT
+            {copy.presetCnsaVault}
           </button>
           <button type="button" className="btn sm" onClick={() => applyPreset('VPN_MTU')}>
-            WIREGUARD IPv6 MTU 1420
+            {copy.presetVpnMtu}
           </button>
         </div>
 
@@ -122,7 +135,7 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
           className={`btn ${shorAttackActive ? 'danger' : 'danger-outline'}`}
           onClick={() => setShorAttackActive(!shorAttackActive)}
         >
-          {shorAttackActive ? 'STOP SHOR CRQC ATTACK' : 'INJECT SHOR CRQC ATTACK'}
+          {shorAttackActive ? copy.stopShor : copy.injectShor}
         </button>
       </div>
 
@@ -137,7 +150,7 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
                 : 'accent-amber'
           }`}
         >
-          <div className="kpi-label">QUANTUM POSTURE</div>
+          <div className="kpi-label">{copy.kpiQuantumPosture}</div>
           <div className="kpi-value">
             {handshakeResult.isQuantumSafe ? `NIST CAT ${handshakeResult.nistSecurityCategory}` : 'BROKEN'}
           </div>
@@ -145,7 +158,7 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
         </div>
 
         <div className="kpi-card accent-cobalt">
-          <div className="kpi-label">TOTAL HANDSHAKE WIRE</div>
+          <div className="kpi-label">{copy.kpiTotalWire}</div>
           <div className="kpi-value">{handshakeResult.totalHandshakeBytes.toLocaleString()} B</div>
           <div className="kpi-meta">
             {handshakeResult.wireOverheadVsClassicalBytes >= 0 ? '+' : ''}
@@ -162,7 +175,7 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
                 : 'accent-crimson'
           }`}
         >
-          <div className="kpi-label">CLIENT HELLO / MSS</div>
+          <div className="kpi-label">{copy.kpiClientHelloMss}</div>
           <div className="kpi-value">
             {handshakeResult.clientHelloBytes} / {handshakeResult.mssBytes} B
           </div>
@@ -172,7 +185,7 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
         </div>
 
         <div className="kpi-card accent-cobalt">
-          <div className="kpi-label">ESTIMATED TLS LATENCY</div>
+          <div className="kpi-label">{copy.kpiTlsLatency}</div>
           <div className="kpi-value">{handshakeResult.totalHandshakeLatencyMs.toFixed(2)} ms</div>
           <div className="kpi-meta">
             NET {handshakeResult.networkLatencyMs.toFixed(1)}ms + CPU {handshakeResult.cryptoCpuMs.toFixed(3)}ms
@@ -188,7 +201,7 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
                 : 'accent-amber'
           }`}
         >
-          <div className="kpi-label">MOSCA HNDL EXPOSURE</div>
+          <div className="kpi-label">{copy.kpiMoscaHndl}</div>
           <div className="kpi-value">{moscaResult.riskLevel}</div>
           <div className="kpi-meta">
             X+Y={moscaResult.totalProtectionHorizonYears}y vs Z={moscaResult.quantumCrqcHorizonYears}y
@@ -200,12 +213,12 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
       <div className="lattice-layout">
         <div className="panel">
           <div className="panel-header">
-            <h2 className="panel-title">HANDSHAKE &amp; MOSCA PARAMETERS</h2>
+            <h2 className="panel-title">{copy.panelHandshakeParams}</h2>
           </div>
           <div className="panel-body">
             <div className="control-group">
               <label className="control-label" htmlFor="suite-select">
-                <span>TLS 1.3 CIPHER / KEM PROFILE</span>
+                <span>{copy.lblSuiteProfile}</span>
               </label>
               <select
                 id="suite-select"
@@ -223,13 +236,14 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
 
             <div className="control-group">
               <div className="control-label">
-                <span>NETWORK PATH MTU</span>
+                <span>{copy.lblPathMtu}</span>
                 <span className="control-val">
                   {mtuBytes} B (MSS {handshakeResult.mssBytes} B)
                 </span>
               </div>
               <input
                 type="range"
+                aria-label="Network path MTU"
                 className="range-input"
                 min={1280}
                 max={1500}
@@ -241,7 +255,7 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
 
             <div className="control-group">
               <div className="control-label">
-                <span>IP HEADER OVERHEAD</span>
+                <span>{copy.lblIpHeader}</span>
                 <span className="control-val">{isIpv6 ? 'IPv6 (60B)' : 'IPv4 (40B)'}</span>
               </div>
               <div className="btn-row">
@@ -264,11 +278,12 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
 
             <div className="control-group">
               <div className="control-label">
-                <span>X.509 CERT CHAIN DEPTH</span>
+                <span>{copy.lblCertChain}</span>
                 <span className="control-val">{certChainLength} CERTS</span>
               </div>
               <input
                 type="range"
+                aria-label="Certificate chain depth"
                 className="range-input"
                 min={1}
                 max={4}
@@ -280,11 +295,12 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
 
             <div className="control-group">
               <div className="control-label">
-                <span>NETWORK BASE RTT</span>
+                <span>{copy.lblBaseRtt}</span>
                 <span className="control-val">{networkRttMs} ms</span>
               </div>
               <input
                 type="range"
+                aria-label="Network base RTT"
                 className="range-input"
                 min={4}
                 max={120}
@@ -298,11 +314,12 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
 
             <div className="control-group">
               <div className="control-label">
-                <span>MOSCA X // DATA SHELF-LIFE</span>
+                <span>{copy.lblMoscaX}</span>
                 <span className="control-val">{shelfLifeYears} YRS</span>
               </div>
               <input
                 type="range"
+                aria-label="Mosca data shelf life years"
                 className="range-input"
                 min={1}
                 max={25}
@@ -314,11 +331,12 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
 
             <div className="control-group">
               <div className="control-label">
-                <span>MOSCA Y // MIGRATION DURATION</span>
+                <span>{copy.lblMoscaY}</span>
                 <span className="control-val">{migrationYears} YRS</span>
               </div>
               <input
                 type="range"
+                aria-label="Mosca migration duration years"
                 className="range-input"
                 min={0.5}
                 max={8}
@@ -330,11 +348,14 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
 
             <div className="control-group" style={{ marginBottom: 8 }}>
               <div className="control-label">
-                <span>MOSCA Z // CRQC ARRIVAL HORIZON</span>
-                <span className="control-val">{crqcHorizonYears} YRS ({2026 + crqcHorizonYears})</span>
+                <span>{copy.lblMoscaZ}</span>
+                <span className="control-val">
+                  {crqcHorizonYears} YRS ({2026 + crqcHorizonYears})
+                </span>
               </div>
               <input
                 type="range"
+                aria-label="Mosca CRQC horizon years"
                 className="range-input"
                 min={4}
                 max={20}
@@ -345,13 +366,8 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
             </div>
 
             <div
-              className="hex-field"
-              style={{
-                marginTop: 12,
-                background: handshakeResult.isQuantumSafe ? '#ecfdf5' : '#fef2f2',
-                borderColor: handshakeResult.isQuantumSafe ? '#a7f3d0' : '#fecaca',
-                color: handshakeResult.isQuantumSafe ? '#047857' : '#dc2626'
-              }}
+              className={`callout-box ${handshakeResult.isQuantumSafe ? 'safe' : 'breach'}`}
+              style={{ marginTop: 12 }}
             >
               {handshakeResult.recommendation}
             </div>
@@ -364,9 +380,12 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
           isHybrid={handshakeResult.isHybrid}
           nistCategory={handshakeResult.nistSecurityCategory}
           shorAttackActive={shorAttackActive}
+          shorQubitCount={shorQubitCount}
+          setShorQubitCount={setShorQubitCount}
           fragmentationRisk={handshakeResult.fragmentationRisk}
           clientHelloBytes={handshakeResult.clientHelloBytes}
           totalHandshakeBytes={handshakeResult.totalHandshakeBytes}
+          lang={lang}
         />
       </div>
 
@@ -379,14 +398,15 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
         isIpv6={isIpv6}
         moscaResult={moscaResult}
         onSelectSuite={setSuiteId}
+        lang={lang}
       />
 
       {/* Authoritative NIST FIPS 203 / 204 Parameter Reference Table */}
       <div className="panel" style={{ marginTop: 16 }}>
         <div className="panel-header">
-          <h3 className="panel-title">NIST FIPS 203 (ML-KEM) &amp; FIPS 204 (ML-DSA) PARAMETER MATRIX</h3>
+          <h3 className="panel-title">{copy.matrixTitle}</h3>
           <span className="mono" style={{ fontSize: 11, color: '#64748b' }}>
-            DETERMINISTIC PARITY WITH .NET 10 PqcVault.Core
+            {copy.matrixParityNote}
           </span>
         </div>
         <div className="table-wrap">
@@ -407,15 +427,19 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
             <tbody className="mono">
               {Object.values(NIST_FIPS_PRIMITIVES).map((p) => (
                 <tr key={p.id}>
-                  <td style={{ fontWeight: 700, color: '#0f172a' }}>{p.id}</td>
-                  <td>{p.standard}</td>
-                  <td>{p.securityCategory > 0 ? `CAT ${p.securityCategory}` : 'LEGACY'}</td>
-                  <td>{p.publicKeyBytes.toLocaleString()}</td>
-                  <td>{p.privateKeyBytes.toLocaleString()}</td>
-                  <td>{p.ciphertextOrSignatureBytes.toLocaleString()}</td>
-                  <td>{p.sharedSecretBytes > 0 ? p.sharedSecretBytes : '--'}</td>
-                  <td>{p.modulusQ > 0 ? p.modulusQ.toLocaleString() : 'N/A'}</td>
-                  <td>
+                  <td className="nowrap" style={{ fontWeight: 700, color: '#0f172a' }}>
+                    {p.id}
+                  </td>
+                  <td className="nowrap">{p.standard}</td>
+                  <td className="nowrap">
+                    {p.securityCategory > 0 ? `CAT ${p.securityCategory}` : 'LEGACY'}
+                  </td>
+                  <td className="nowrap">{p.publicKeyBytes.toLocaleString()}</td>
+                  <td className="nowrap">{p.privateKeyBytes.toLocaleString()}</td>
+                  <td className="nowrap">{p.ciphertextOrSignatureBytes.toLocaleString()}</td>
+                  <td className="nowrap">{p.sharedSecretBytes > 0 ? p.sharedSecretBytes : '--'}</td>
+                  <td className="nowrap">{p.modulusQ > 0 ? p.modulusQ.toLocaleString() : 'N/A'}</td>
+                  <td className="nowrap">
                     <span className={`severity-badge ${p.isQuantumSafe ? 'COMPLIANT' : 'CRITICAL'}`}>
                       {p.isQuantumSafe ? 'QUANTUM-SAFE' : 'SHOR BROKEN'}
                     </span>

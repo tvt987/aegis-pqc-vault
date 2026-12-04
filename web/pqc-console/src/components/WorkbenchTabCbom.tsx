@@ -8,6 +8,7 @@ import {
   generateNginxPqcConfig,
   remediateAssetAlgorithm
 } from '../engines/pqcEngine';
+import { Lang, UI_COPY } from '../i18n/translations';
 
 const ALGORITHM_OPTIONS = [
   'RSA-2048',
@@ -36,7 +37,11 @@ const LAYER_OPTIONS = [
 
 type ExportTab = 'CBOM_JSON' | 'NGINX_PQC' | 'ENVOY_PQC';
 
-export const WorkbenchTabCbom: React.FC<{ crqcHorizonYears: number }> = ({ crqcHorizonYears }) => {
+export const WorkbenchTabCbom: React.FC<{ crqcHorizonYears: number; lang: Lang }> = ({
+  crqcHorizonYears,
+  lang
+}) => {
+  const copy = UI_COPY[lang];
   const [assets, setAssets] = useState<CbomAssetInput[]>(DEFAULT_ENTERPRISE_CBOM);
   const [exportTab, setExportTab] = useState<ExportTab>('NGINX_PQC');
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
@@ -139,13 +144,13 @@ export const WorkbenchTabCbom: React.FC<{ crqcHorizonYears: number }> = ({ crqcH
                 : 'accent-crimson'
           }`}
         >
-          <div className="kpi-label">QUANTUM READINESS INDEX</div>
+          <div className="kpi-label">{copy.cbomKpiReadiness}</div>
           <div className="kpi-value">{audit.quantumReadinessScore.toFixed(1)} / 100</div>
           <div className="kpi-meta">CRQC EVALUATION HORIZON: {crqcHorizonYears} YRS</div>
         </div>
 
         <div className={`kpi-card ${audit.criticalCount > 0 ? 'accent-crimson' : 'accent-emerald'}`}>
-          <div className="kpi-label">CRITICAL / HIGH FINDINGS</div>
+          <div className="kpi-label">{copy.cbomKpiFindings}</div>
           <div className="kpi-value">
             {audit.criticalCount} CRIT / {audit.highCount} HIGH
           </div>
@@ -153,13 +158,13 @@ export const WorkbenchTabCbom: React.FC<{ crqcHorizonYears: number }> = ({ crqcH
         </div>
 
         <div className="kpi-card accent-cobalt">
-          <div className="kpi-label">ESTIMATED REMEDIATION</div>
+          <div className="kpi-label">{copy.cbomKpiEffort}</div>
           <div className="kpi-value">{audit.totalMigrationEffortDays} ENG-DAYS</div>
           <div className="kpi-meta">NIST FIPS 203/204 + SP 800-38D MIGRATION</div>
         </div>
 
         <div className={`kpi-card ${audit.cnsa20Compliant ? 'accent-emerald' : 'accent-crimson'}`}>
-          <div className="kpi-label">NSA CNSA 2.0 GATE</div>
+          <div className="kpi-label">{copy.cbomKpiCnsa}</div>
           <div className="kpi-value">{audit.cnsa20Compliant ? 'COMPLIANT' : 'NON-COMPLIANT'}</div>
           <div className="kpi-meta">ZERO SHOR-VULNERABLE PRIMITIVES REQUIRED</div>
         </div>
@@ -168,12 +173,12 @@ export const WorkbenchTabCbom: React.FC<{ crqcHorizonYears: number }> = ({ crqcH
       {/* Action & Quick Add Bar */}
       <div className="preset-strip">
         <div className="btn-row" style={{ alignItems: 'center' }}>
-          <span className="preset-label">PLAYBOOK ACTIONS:</span>
+          <span className="preset-label">{copy.cbomActions}</span>
           <button type="button" className="btn emerald sm" onClick={remediateAll}>
-            AUTO-REMEDIATE ALL TO NIST FIPS 203/204
+            {copy.cbomAutoRemediate}
           </button>
           <button type="button" className="btn sm" onClick={resetInventory}>
-            RESET ENTERPRISE BASELINE
+            {copy.cbomResetBaseline}
           </button>
         </div>
 
@@ -211,7 +216,7 @@ export const WorkbenchTabCbom: React.FC<{ crqcHorizonYears: number }> = ({ crqcH
             ))}
           </select>
           <button type="button" className="btn primary sm" onClick={addAsset}>
-            + ADD ASSET
+            {copy.cbomAddAsset}
           </button>
         </div>
       </div>
@@ -219,9 +224,9 @@ export const WorkbenchTabCbom: React.FC<{ crqcHorizonYears: number }> = ({ crqcH
       {/* Interactive Enterprise CBOM Table */}
       <div className="panel" style={{ marginBottom: 16 }}>
         <div className="panel-header">
-          <h2 className="panel-title">ENTERPRISE CRYPTOGRAPHIC BILL OF MATERIALS (CBOM) INVENTORY</h2>
+          <h2 className="panel-title">{copy.cbomTableTitle}</h2>
           <span className="mono" style={{ fontSize: 11, color: '#64748b' }}>
-            MUTATE ALGORITHM OR EXPOSURE TO RECOMPUTE LIVE RISK SCORE
+            {copy.cbomTableHint}
           </span>
         </div>
         <div className="table-wrap">
@@ -333,10 +338,10 @@ export const WorkbenchTabCbom: React.FC<{ crqcHorizonYears: number }> = ({ crqcH
               </span>
             )}
             <button type="button" className="btn sm" onClick={() => void handleCopyExport()}>
-              COPY ARTIFACT
+              {copy.copyArtifact}
             </button>
             <button type="button" className="btn primary sm" onClick={handleDownloadExport}>
-              DOWNLOAD FILE
+              {copy.downloadFile}
             </button>
           </div>
         </div>

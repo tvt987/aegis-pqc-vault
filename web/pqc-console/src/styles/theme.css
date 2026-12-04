@@ -117,6 +117,31 @@ body {
   gap: 8px;
 }
 
+.lang-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+}
+
+.lang-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.lang-btn.active {
+  background: var(--ink-primary);
+  color: #ffffff;
+}
+
 .spec-pill {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -292,9 +317,15 @@ body {
 /* Two-Column Workbench Layout */
 .lattice-layout {
   display: grid;
-  grid-template-columns: 350px 1fr;
+  grid-template-columns: 360px 1fr;
   gap: 16px;
   margin-bottom: 16px;
+  align-items: stretch;
+}
+
+.lattice-layout > .panel {
+  display: flex;
+  flex-direction: column;
 }
 
 @media (max-width: 1060px) {
@@ -462,11 +493,31 @@ body {
 .scene-stage {
   position: relative;
   width: 100%;
-  height: 460px;
+  flex: 1;
+  min-height: 460px;
   background: radial-gradient(circle at 50% 42%, #ffffff 0%, #eef2f6 65%, #e5ebf1 100%);
   border-bottom: 1px solid var(--border-hairline);
   overflow: hidden;
   cursor: grab;
+}
+
+.qubit-control-bar {
+  padding: 10px 16px;
+  background: #fbfcfa;
+  border-bottom: 1px solid var(--border-hairline);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.qubit-slider-wrap {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .scene-stage:active {
@@ -649,6 +700,40 @@ body {
   color: var(--ink-secondary);
 }
 
+.callout-box {
+  background: var(--bg-code);
+  border: 1px solid var(--border-hairline);
+  padding: 9px 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  word-break: normal;
+  overflow-wrap: break-word;
+  color: var(--ink-secondary);
+}
+
+.callout-box.safe {
+  background: var(--emerald-soft);
+  border-color: var(--emerald-border);
+  color: var(--emerald);
+}
+
+.callout-box.breach {
+  background: var(--crimson-soft);
+  border-color: var(--crimson-border);
+  color: var(--crimson);
+}
+
+.callout-box.warn {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
 .two-col-equal {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -677,4 +762,107 @@ body {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--ink-muted);
+}
+
+/* Mobile Responsive Polish (zero overflow, unobstructed 3D stage, all 4 tabs visible) */
+@media (max-width: 768px) {
+  .masthead {
+    position: static;
+  }
+
+  .masthead-inner {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .brand-title {
+    font-size: 15px;
+  }
+
+  .brand-subtitle {
+    font-size: 10px;
+  }
+
+  .spec-pill {
+    font-size: 10px;
+    padding: 3px 7px;
+  }
+
+  .tab-bar {
+    padding: 6px 10px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    overflow-x: visible;
+  }
+
+  .tab-btn {
+    padding: 8px 8px;
+    font-size: 10px;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.3;
+    border: 1px solid var(--border-hairline);
+    border-bottom: 2px solid var(--border-hairline);
+  }
+
+  .tab-btn.active {
+    border-color: var(--cobalt-border);
+    border-bottom-color: var(--cobalt);
+  }
+
+  .main-container {
+    padding: 14px 12px 32px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .kpi-value {
+    font-size: 17px;
+  }
+
+  .kpi-meta {
+    font-size: 10px;
+  }
+
+  .footer-bar {
+    padding: 12px 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .scene-stage {
+    min-height: 360px;
+    height: 360px;
+  }
+
+  .scene-overlay-top {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+
+  .scene-overlay-bottom {
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+  }
+
+  .scene-hud-box {
+    padding: 5px 7px;
+    font-size: 9.5px;
+    line-height: 1.3;
+  }
+
+  .scene-hud-drag-hint {
+    display: none;
+  }
+
+  .preset-strip {
+    padding: 10px;
+  }
 }
