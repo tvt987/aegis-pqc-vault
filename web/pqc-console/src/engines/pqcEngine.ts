@@ -1,0 +1,986 @@
+export type PqcPrimitiveKind =
+  | 'Kem'
+  | 'DigitalSignature'
+  | 'ClassicalKeyExchange'
+  | 'ClassicalSignature';
+
+export interface AlgorithmParameterSet {
+  id: string;
+  standard: string;
+  kind: PqcPrimitiveKind;
+  securityCategory: number;
+  publicKeyBytes: number;
+  privateKeyBytes: number;
+  ciphertextOrSignatureBytes: number;
+  sharedSecretBytes: number;
+  moduleRankK: number;
+  modulusQ: number;
+  isQuantumSafe: boolean;
+  keyGenOrSignMs: number;
+  encapsOrVerifyMs: number;
+  decapsMs: number;
+}
+
+export interface TlsSuiteProfile {
+  suiteId: string;
+  displayName: string;
+  ianaCodePoint: string;
+  keyExchangeAlgorithm: string;
+  signatureAlgorithm: string;
+  clientKeyShareBytes: number;
+  serverKeyShareBytes: number;
+  sigPublicKeyBytes: number;
+  sigBytes: number;
+  kemCpuMs: number;
+  sigSignMs: number;
+  sigVerifyMs: number;
+  isHybrid: boolean;
+  isQuantumSafe: boolean;
+  nistSecurityCategory: number;
+}
+
+export interface HandshakeAnalysisRequest {
+  suiteId: string;
+  mtuBytes?: number;
+  certChainLength?: number;
+  networkRttMs?: number;
+  initCwndPackets?: number;
+  isIpv6?: boolean;
+}
+
+export interface HandshakeAnalysisResult {
+  suiteId: string;
+  displayName: string;
+  ianaCodePoint: string;
+  isQuantumSafe: boolean;
+  isHybrid: boolean;
+  nistSecurityCategory: number;
+  mtuBytes: number;
+  mssBytes: number;
+  clientHelloBytes: number;
+  serverHelloBytes: number;
+  certificateFlightBytes: number;
+  totalHandshakeBytes: number;
+  wireOverheadVsClassicalBytes: number;
+  wireOverheadRatio: number;
+  clientHelloPackets: number;
+  serverFlightPackets: number;
+  exceedsClientHelloSingleMtu: boolean;
+  exceedsServerInitCwnd: boolean;
+  fragmentationRisk: 'NONE' | 'MODERATE' | 'HIGH';
+  cryptoCpuMs: number;
+  networkLatencyMs: number;
+  totalHandshakeLatencyMs: number;
+  recommendation: string;
+}
+
+export interface MoscaRiskRequest {
+  dataShelfLifeYears: number;
+  migrationDurationYears: number;
+  quantumCrqcHorizonYears: number;
+  isQuantumSafeSuite?: boolean;
+  baseYear?: number;
+}
+
+export interface MoscaRiskResult {
+  dataShelfLifeYears: number;
+  migrationDurationYears: number;
+  quantumCrqcHorizonYears: number;
+  totalProtectionHorizonYears: number;
+  exposureWindowYears: number;
+  urgencyRatio: number;
+  hndlActiveNow: boolean;
+  riskLevel: 'MITIGATED' | 'MODERATE' | 'ELEVATED' | 'HIGH' | 'CRITICAL';
+  breachProbabilityIndex: number;
+  recommendedMigrationDeadlineYear: number;
+  assessmentSummary: string;
+}
+
+export interface CbomAssetInput {
+  assetId: string;
+  serviceName: string;
+  layer: string;
+  algorithm: string;
+  keySizeBits: number;
+  dataShelfLifeYears: number;
+  requestsPerSecond: number;
+  internetExposed: boolean;
+}
+
+export interface CbomAssetFinding {
+  assetId: string;
+  serviceName: string;
+  layer: string;
+  currentAlgorithm: string;
+  isQuantumSafe: boolean;
+  riskScore: number;
+  severity: 'CRITICAL' | 'HIGH' | 'MODERATE' | 'COMPLIANT';
+  targetFipsRemediation: string;
+  estimatedEffortDays: number;
+  rationale: string;
+}
+
+export interface CbomAuditResult {
+  totalAssets: number;
+  criticalCount: number;
+  highCount: number;
+  moderateCount: number;
+  compliantCount: number;
+  quantumReadinessScore: number;
+  totalMigrationEffortDays: number;
+  cnsa20Compliant: boolean;
+  findings: CbomAssetFinding[];
+}
+
+export const CLIENT_HELLO_BASE_BYTES = 240;
+export const SERVER_HELLO_BASE_BYTES = 148;
+export const X509_CERT_METADATA_OVERHEAD_BYTES = 420;
+
+export const NIST_FIPS_PRIMITIVES: Record<string, AlgorithmParameterSet> = {
+  'ML-KEM-512': {
+    id: 'ML-KEM-512',
+    standard: 'NIST FIPS 203',
+    kind: 'Kem',
+    securityCategory: 1,
+    publicKeyBytes: 800,
+    privateKeyBytes: 1632,
+    ciphertextOrSignatureBytes: 768,
+    sharedSecretBytes: 32,
+    moduleRankK: 2,
+    modulusQ: 3329,
+    isQuantumSafe: true,
+    keyGenOrSignMs: 0.015,
+    encapsOrVerifyMs: 0.018,
+    decapsMs: 0.021
+  },
+  'ML-KEM-768': {
+    id: 'ML-KEM-768',
+    standard: 'NIST FIPS 203',
+    kind: 'Kem',
+    securityCategory: 3,
+    publicKeyBytes: 1184,
+    privateKeyBytes: 2400,
+    ciphertextOrSignatureBytes: 1088,
+    sharedSecretBytes: 32,
+    moduleRankK: 3,
+    modulusQ: 3329,
+    isQuantumSafe: true,
+    keyGenOrSignMs: 0.024,
+    encapsOrVerifyMs: 0.028,
+    decapsMs: 0.032
+  },
+  'ML-KEM-1024': {
+    id: 'ML-KEM-1024',
+    standard: 'NIST FIPS 203',
+    kind: 'Kem',
+    securityCategory: 5,
+    publicKeyBytes: 1568,
+    privateKeyBytes: 3168,
+    ciphertextOrSignatureBytes: 1568,
+    sharedSecretBytes: 32,
+    moduleRankK: 4,
+    modulusQ: 3329,
+    isQuantumSafe: true,
+    keyGenOrSignMs: 0.035,
+    encapsOrVerifyMs: 0.041,
+    decapsMs: 0.046
+  },
+  'ML-DSA-44': {
+    id: 'ML-DSA-44',
+    standard: 'NIST FIPS 204',
+    kind: 'DigitalSignature',
+    securityCategory: 2,
+    publicKeyBytes: 1312,
+    privateKeyBytes: 2560,
+    ciphertextOrSignatureBytes: 2420,
+    sharedSecretBytes: 0,
+    moduleRankK: 4,
+    modulusQ: 8380417,
+    isQuantumSafe: true,
+    keyGenOrSignMs: 0.11,
+    encapsOrVerifyMs: 0.038,
+    decapsMs: 0
+  },
+  'ML-DSA-65': {
+    id: 'ML-DSA-65',
+    standard: 'NIST FIPS 204',
+    kind: 'DigitalSignature',
+    securityCategory: 3,
+    publicKeyBytes: 1952,
+    privateKeyBytes: 4032,
+    ciphertextOrSignatureBytes: 3309,
+    sharedSecretBytes: 0,
+    moduleRankK: 6,
+    modulusQ: 8380417,
+    isQuantumSafe: true,
+    keyGenOrSignMs: 0.165,
+    encapsOrVerifyMs: 0.054,
+    decapsMs: 0
+  },
+  'ML-DSA-87': {
+    id: 'ML-DSA-87',
+    standard: 'NIST FIPS 204',
+    kind: 'DigitalSignature',
+    securityCategory: 5,
+    publicKeyBytes: 2592,
+    privateKeyBytes: 4896,
+    ciphertextOrSignatureBytes: 4627,
+    sharedSecretBytes: 0,
+    moduleRankK: 8,
+    modulusQ: 8380417,
+    isQuantumSafe: true,
+    keyGenOrSignMs: 0.215,
+    encapsOrVerifyMs: 0.082,
+    decapsMs: 0
+  },
+  X25519: {
+    id: 'X25519',
+    standard: 'RFC 7748',
+    kind: 'ClassicalKeyExchange',
+    securityCategory: 0,
+    publicKeyBytes: 32,
+    privateKeyBytes: 32,
+    ciphertextOrSignatureBytes: 32,
+    sharedSecretBytes: 32,
+    moduleRankK: 0,
+    modulusQ: 0,
+    isQuantumSafe: false,
+    keyGenOrSignMs: 0.018,
+    encapsOrVerifyMs: 0.024,
+    decapsMs: 0.024
+  },
+  'ECDSA-P256': {
+    id: 'ECDSA-P256',
+    standard: 'FIPS 186-5',
+    kind: 'ClassicalSignature',
+    securityCategory: 0,
+    publicKeyBytes: 65,
+    privateKeyBytes: 32,
+    ciphertextOrSignatureBytes: 72,
+    sharedSecretBytes: 0,
+    moduleRankK: 0,
+    modulusQ: 0,
+    isQuantumSafe: false,
+    keyGenOrSignMs: 0.068,
+    encapsOrVerifyMs: 0.145,
+    decapsMs: 0
+  },
+  'RSA-2048': {
+    id: 'RSA-2048',
+    standard: 'PKCS #1 v2.2',
+    kind: 'ClassicalSignature',
+    securityCategory: 0,
+    publicKeyBytes: 294,
+    privateKeyBytes: 1192,
+    ciphertextOrSignatureBytes: 256,
+    sharedSecretBytes: 0,
+    moduleRankK: 0,
+    modulusQ: 0,
+    isQuantumSafe: false,
+    keyGenOrSignMs: 1.12,
+    encapsOrVerifyMs: 0.048,
+    decapsMs: 0
+  }
+};
+
+function buildTlsSuites(): Record<string, TlsSuiteProfile> {
+  const x25519 = NIST_FIPS_PRIMITIVES.X25519;
+  const ecdsa = NIST_FIPS_PRIMITIVES['ECDSA-P256'];
+  const rsa = NIST_FIPS_PRIMITIVES['RSA-2048'];
+  const kem768 = NIST_FIPS_PRIMITIVES['ML-KEM-768'];
+  const kem1024 = NIST_FIPS_PRIMITIVES['ML-KEM-1024'];
+  const dsa65 = NIST_FIPS_PRIMITIVES['ML-DSA-65'];
+  const dsa87 = NIST_FIPS_PRIMITIVES['ML-DSA-87'];
+
+  const x25519Cpu = x25519.keyGenOrSignMs + x25519.encapsOrVerifyMs + x25519.decapsMs;
+  const kem768Cpu = kem768.keyGenOrSignMs + kem768.encapsOrVerifyMs + kem768.decapsMs;
+  const kem1024Cpu = kem1024.keyGenOrSignMs + kem1024.encapsOrVerifyMs + kem1024.decapsMs;
+
+  const list: TlsSuiteProfile[] = [
+    {
+      suiteId: 'TLS13_RSA2048_LEGACY',
+      displayName: 'Legacy RSA-2048 + X25519 (Shor Vulnerable)',
+      ianaCodePoint: '0x001D / RSA-PSS',
+      keyExchangeAlgorithm: 'X25519',
+      signatureAlgorithm: 'RSA-2048',
+      clientKeyShareBytes: x25519.publicKeyBytes,
+      serverKeyShareBytes: x25519.ciphertextOrSignatureBytes,
+      sigPublicKeyBytes: rsa.publicKeyBytes,
+      sigBytes: rsa.ciphertextOrSignatureBytes,
+      kemCpuMs: x25519Cpu,
+      sigSignMs: rsa.keyGenOrSignMs,
+      sigVerifyMs: rsa.encapsOrVerifyMs,
+      isHybrid: false,
+      isQuantumSafe: false,
+      nistSecurityCategory: 0
+    },
+    {
+      suiteId: 'TLS13_X25519_ECDSA_P256',
+      displayName: 'Classical X25519 + ECDSA-P256 (Baseline)',
+      ianaCodePoint: '0x001D / 0x0403',
+      keyExchangeAlgorithm: 'X25519',
+      signatureAlgorithm: 'ECDSA-P256',
+      clientKeyShareBytes: x25519.publicKeyBytes,
+      serverKeyShareBytes: x25519.ciphertextOrSignatureBytes,
+      sigPublicKeyBytes: ecdsa.publicKeyBytes,
+      sigBytes: ecdsa.ciphertextOrSignatureBytes,
+      kemCpuMs: x25519Cpu,
+      sigSignMs: ecdsa.keyGenOrSignMs,
+      sigVerifyMs: ecdsa.encapsOrVerifyMs,
+      isHybrid: false,
+      isQuantumSafe: false,
+      nistSecurityCategory: 0
+    },
+    {
+      suiteId: 'TLS13_X25519MLKEM768_ECDSA',
+      displayName: 'Hybrid X25519MLKEM768 + ECDSA-P256 (IETF 2026)',
+      ianaCodePoint: '0x11EC / 0x0403',
+      keyExchangeAlgorithm: 'X25519MLKEM768',
+      signatureAlgorithm: 'ECDSA-P256',
+      clientKeyShareBytes: x25519.publicKeyBytes + kem768.publicKeyBytes,
+      serverKeyShareBytes: x25519.ciphertextOrSignatureBytes + kem768.ciphertextOrSignatureBytes,
+      sigPublicKeyBytes: ecdsa.publicKeyBytes,
+      sigBytes: ecdsa.ciphertextOrSignatureBytes,
+      kemCpuMs: x25519Cpu + kem768Cpu,
+      sigSignMs: ecdsa.keyGenOrSignMs,
+      sigVerifyMs: ecdsa.encapsOrVerifyMs,
+      isHybrid: true,
+      isQuantumSafe: true,
+      nistSecurityCategory: 3
+    },
+    {
+      suiteId: 'TLS13_X25519MLKEM768_MLDSA65',
+      displayName: 'Hybrid X25519MLKEM768 + ML-DSA-65 Cert Chain',
+      ianaCodePoint: '0x11EC / 0x0905',
+      keyExchangeAlgorithm: 'X25519MLKEM768',
+      signatureAlgorithm: 'ML-DSA-65',
+      clientKeyShareBytes: x25519.publicKeyBytes + kem768.publicKeyBytes,
+      serverKeyShareBytes: x25519.ciphertextOrSignatureBytes + kem768.ciphertextOrSignatureBytes,
+      sigPublicKeyBytes: dsa65.publicKeyBytes,
+      sigBytes: dsa65.ciphertextOrSignatureBytes,
+      kemCpuMs: x25519Cpu + kem768Cpu,
+      sigSignMs: dsa65.keyGenOrSignMs,
+      sigVerifyMs: dsa65.encapsOrVerifyMs,
+      isHybrid: true,
+      isQuantumSafe: true,
+      nistSecurityCategory: 3
+    },
+    {
+      suiteId: 'TLS13_MLKEM1024_MLDSA87',
+      displayName: 'CNSA 2.0 Pure ML-KEM-1024 + ML-DSA-87 (Cat 5)',
+      ianaCodePoint: '0x0202 / 0x0906',
+      keyExchangeAlgorithm: 'ML-KEM-1024',
+      signatureAlgorithm: 'ML-DSA-87',
+      clientKeyShareBytes: kem1024.publicKeyBytes,
+      serverKeyShareBytes: kem1024.ciphertextOrSignatureBytes,
+      sigPublicKeyBytes: dsa87.publicKeyBytes,
+      sigBytes: dsa87.ciphertextOrSignatureBytes,
+      kemCpuMs: kem1024Cpu,
+      sigSignMs: dsa87.keyGenOrSignMs,
+      sigVerifyMs: dsa87.encapsOrVerifyMs,
+      isHybrid: false,
+      isQuantumSafe: true,
+      nistSecurityCategory: 5
+    }
+  ];
+
+  return Object.fromEntries(list.map((s) => [s.suiteId, s]));
+}
+
+export const TLS_SUITES: Record<string, TlsSuiteProfile> = buildTlsSuites();
+export const TLS_SUITE_LIST: TlsSuiteProfile[] = Object.values(TLS_SUITES);
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, val));
+}
+
+function roundTo(val: number, decimals: number): number {
+  const factor = 10 ** decimals;
+  return Math.round(val * factor) / factor;
+}
+
+export function analyzeHandshake(req: HandshakeAnalysisRequest): HandshakeAnalysisResult {
+  const suite = TLS_SUITES[req.suiteId];
+  if (!suite) {
+    throw new Error(`Unknown TLS suite '${req.suiteId}'.`);
+  }
+  const classicalBaseline = TLS_SUITES.TLS13_X25519_ECDSA_P256;
+
+  const mtu = clamp(Math.round(req.mtuBytes ?? 1500), 576, 9000);
+  const certChainLength = clamp(Math.round(req.certChainLength ?? 2), 1, 6);
+  const rttMs = clamp(req.networkRttMs ?? 24.0, 0.5, 1000);
+  const initCwndPackets = clamp(Math.round(req.initCwndPackets ?? 10), 2, 32);
+  const isIpv6 = req.isIpv6 ?? false;
+
+  const ipTcpHeaderBytes = isIpv6 ? 60 : 40;
+  const mssBytes = Math.max(536, mtu - ipTcpHeaderBytes);
+
+  const clientHelloBytes = CLIENT_HELLO_BASE_BYTES + suite.clientKeyShareBytes;
+  const serverHelloBytes = SERVER_HELLO_BASE_BYTES + suite.serverKeyShareBytes;
+  const certificateFlightBytes =
+    certChainLength * (X509_CERT_METADATA_OVERHEAD_BYTES + suite.sigPublicKeyBytes + suite.sigBytes) +
+    suite.sigBytes;
+  const totalHandshakeBytes = clientHelloBytes + serverHelloBytes + certificateFlightBytes;
+
+  const baselineClientHello = CLIENT_HELLO_BASE_BYTES + classicalBaseline.clientKeyShareBytes;
+  const baselineServerHello = SERVER_HELLO_BASE_BYTES + classicalBaseline.serverKeyShareBytes;
+  const baselineCertFlight =
+    certChainLength *
+      (X509_CERT_METADATA_OVERHEAD_BYTES +
+        classicalBaseline.sigPublicKeyBytes +
+        classicalBaseline.sigBytes) +
+    classicalBaseline.sigBytes;
+  const baselineTotalBytes = baselineClientHello + baselineServerHello + baselineCertFlight;
+
+  const wireOverheadVsClassicalBytes = totalHandshakeBytes - baselineTotalBytes;
+  const wireOverheadRatio = roundTo(totalHandshakeBytes / baselineTotalBytes, 3);
+
+  const clientHelloPackets = Math.ceil(clientHelloBytes / mssBytes);
+  const serverFlightBytes = serverHelloBytes + certificateFlightBytes;
+  const serverFlightPackets = Math.ceil(serverFlightBytes / mssBytes);
+
+  const exceedsClientHelloSingleMtu = clientHelloBytes > mssBytes;
+  const exceedsServerInitCwnd = serverFlightPackets > initCwndPackets;
+
+  let fragmentationRisk: 'NONE' | 'MODERATE' | 'HIGH';
+  if (!exceedsClientHelloSingleMtu && !exceedsServerInitCwnd) {
+    fragmentationRisk = 'NONE';
+  } else if (clientHelloPackets === 2 && !exceedsServerInitCwnd) {
+    fragmentationRisk = 'MODERATE';
+  } else {
+    fragmentationRisk = 'HIGH';
+  }
+
+  const cryptoCpuMs = roundTo(
+    suite.kemCpuMs + suite.sigSignMs + certChainLength * suite.sigVerifyMs,
+    3
+  );
+  const networkRtts = 1 + (exceedsServerInitCwnd ? 1 : 0);
+  const networkLatencyMs = roundTo(rttMs * networkRtts, 3);
+  const totalHandshakeLatencyMs = roundTo(networkLatencyMs + cryptoCpuMs, 3);
+
+  let recommendation: string;
+  if (!suite.isQuantumSafe) {
+    recommendation =
+      'CRITICAL: Key exchange is vulnerable to Harvest-Now-Decrypt-Later (Shor CRQC). Migrate edge TLS immediately to X25519MLKEM768 (0x11EC).';
+  } else if (exceedsServerInitCwnd) {
+    recommendation = `QUANTUM-SAFE WITH IW10 PENALTY: Server flight exceeds initial congestion window at MSS ${mssBytes}B (+1 RTT). Enable TLS certificate compression (RFC 8879 Brotli) or increase InitCwnd.`;
+  } else if (exceedsClientHelloSingleMtu) {
+    recommendation = `QUANTUM-SAFE WITH MIDDLEBOX WATCH: ClientHello spans 2 TCP segments at MSS ${mssBytes}B. Validate enterprise DPI/load-balancer TLS reassembly before global rollout.`;
+  } else {
+    recommendation = `OPTIMAL PRODUCTION PROFILE: Quantum-safe NIST Cat ${suite.nistSecurityCategory} handshake fits cleanly inside single-MSS ClientHello (${mssBytes}B) and RFC 6928 IW10.`;
+  }
+
+  return {
+    suiteId: suite.suiteId,
+    displayName: suite.displayName,
+    ianaCodePoint: suite.ianaCodePoint,
+    isQuantumSafe: suite.isQuantumSafe,
+    isHybrid: suite.isHybrid,
+    nistSecurityCategory: suite.nistSecurityCategory,
+    mtuBytes: mtu,
+    mssBytes,
+    clientHelloBytes,
+    serverHelloBytes,
+    certificateFlightBytes,
+    totalHandshakeBytes,
+    wireOverheadVsClassicalBytes,
+    wireOverheadRatio,
+    clientHelloPackets,
+    serverFlightPackets,
+    exceedsClientHelloSingleMtu,
+    exceedsServerInitCwnd,
+    fragmentationRisk,
+    cryptoCpuMs,
+    networkLatencyMs,
+    totalHandshakeLatencyMs,
+    recommendation
+  };
+}
+
+export function evaluateMoscaRisk(req: MoscaRiskRequest): MoscaRiskResult {
+  const x = clamp(req.dataShelfLifeYears, 0.5, 50);
+  const y = clamp(req.migrationDurationYears, 0.25, 15);
+  const z = clamp(req.quantumCrqcHorizonYears, 1, 30);
+  const baseYear = clamp(Math.round(req.baseYear ?? 2026), 2024, 2040);
+
+  const totalHorizon = roundTo(x + y, 2);
+  const exposureWindow = roundTo(totalHorizon - z, 2);
+  const urgencyRatio = roundTo(totalHorizon / z, 3);
+
+  if (req.isQuantumSafeSuite) {
+    return {
+      dataShelfLifeYears: x,
+      migrationDurationYears: y,
+      quantumCrqcHorizonYears: z,
+      totalProtectionHorizonYears: totalHorizon,
+      exposureWindowYears: roundTo(Math.min(0, exposureWindow), 2),
+      urgencyRatio,
+      hndlActiveNow: false,
+      riskLevel: 'MITIGATED',
+      breachProbabilityIndex: 0.04,
+      recommendedMigrationDeadlineYear: baseYear,
+      assessmentSummary:
+        'NIST FIPS 203 lattice key-encapsulation neutralizes Harvest-Now-Decrypt-Later decryption across the full confidentiality horizon.'
+    };
+  }
+
+  const hndlActiveNow = exposureWindow > 0;
+  const deadlineYear = baseYear + Math.max(0, Math.floor(z - x));
+
+  let riskLevel: MoscaRiskResult['riskLevel'];
+  let breachProbabilityIndex: number;
+  let assessmentSummary: string;
+
+  if (exposureWindow >= 5.0) {
+    riskLevel = 'CRITICAL';
+    breachProbabilityIndex = roundTo(Math.min(0.99, 0.8 + (exposureWindow - 5.0) * 0.025), 3);
+    assessmentSummary = `IMMEDIATE HNDL BREACH WINDOW (${exposureWindow.toFixed(1)}y deficit): Ciphertext intercepted today will be decrypted by CRQC before confidentiality expires.`;
+  } else if (exposureWindow > 0.0) {
+    riskLevel = 'HIGH';
+    breachProbabilityIndex = roundTo(0.55 + (exposureWindow / 5.0) * 0.25, 3);
+    assessmentSummary = `ACTIVE HNDL EXPOSURE (${exposureWindow.toFixed(1)}y deficit): X + Y exceeds CRQC horizon Z. Begin hybrid X25519MLKEM768 cutover immediately.`;
+  } else if (exposureWindow >= -2.0) {
+    riskLevel = 'ELEVATED';
+    breachProbabilityIndex = roundTo(0.32 + ((exposureWindow + 2.0) / 2.0) * 0.2, 3);
+    assessmentSummary = `NARROW MIGRATION MARGIN (${Math.abs(exposureWindow).toFixed(1)}y buffer): Initiate CBOM discovery and crypto-agile KMS rollout before ${deadlineYear}.`;
+  } else {
+    riskLevel = 'MODERATE';
+    breachProbabilityIndex = roundTo(Math.max(0.1, 0.3 + exposureWindow * 0.03), 3);
+    assessmentSummary = `CONTROLLED PLANNING WINDOW (${Math.abs(exposureWindow).toFixed(1)}y buffer): Schedule staged FIPS 203/204 transition ahead of ${deadlineYear}.`;
+  }
+
+  return {
+    dataShelfLifeYears: x,
+    migrationDurationYears: y,
+    quantumCrqcHorizonYears: z,
+    totalProtectionHorizonYears: totalHorizon,
+    exposureWindowYears: exposureWindow,
+    urgencyRatio,
+    hndlActiveNow,
+    riskLevel,
+    breachProbabilityIndex,
+    recommendedMigrationDeadlineYear: deadlineYear,
+    assessmentSummary
+  };
+}
+
+function selectAsymmetricTarget(layer: string, highAssurance: boolean): string {
+  const l = layer.trim().toUpperCase();
+  if (l.includes('SIGN') || l.includes('JWT') || l.includes('OAUTH') || l.includes('PKI')) {
+    return highAssurance ? 'ML-DSA-87 (NIST FIPS 204 Cat 5)' : 'ML-DSA-65 (NIST FIPS 204 Cat 3)';
+  }
+  if (l.includes('KMS') || l.includes('ENVELOPE') || l.includes('VAULT')) {
+    return highAssurance
+      ? 'ML-KEM-1024 + AES-256-GCM Hybrid Envelope'
+      : 'ML-KEM-768 + AES-256-GCM Hybrid Envelope';
+  }
+  return highAssurance
+    ? 'X25519MLKEM1024 + ML-DSA-87 (CNSA 2.0 TLS 1.3)'
+    : 'X25519MLKEM768 + ML-DSA-65 (NIST FIPS 203/204 TLS 1.3)';
+}
+
+export function auditCbomInventory(
+  assets: CbomAssetInput[],
+  quantumCrqcHorizonYears = 9.0
+): CbomAuditResult {
+  if (assets.length === 0) {
+    return {
+      totalAssets: 0,
+      criticalCount: 0,
+      highCount: 0,
+      moderateCount: 0,
+      compliantCount: 0,
+      quantumReadinessScore: 100.0,
+      totalMigrationEffortDays: 0,
+      cnsa20Compliant: true,
+      findings: []
+    };
+  }
+
+  const findings: CbomAssetFinding[] = assets.map((asset) => {
+    const normalized = asset.algorithm.trim().toUpperCase();
+    let baseRisk: number;
+    let isQuantumSafe: boolean;
+    let targetFipsRemediation: string;
+    let baseEffortDays: number;
+    let rationale: string;
+
+    switch (normalized) {
+      case 'SHA-1':
+      case 'SHA1':
+        baseRisk = 96;
+        isQuantumSafe = false;
+        targetFipsRemediation = 'SHA-256 / SHA-3-256 (FIPS 180-4 / FIPS 202)';
+        baseEffortDays = 5;
+        rationale = 'Classically broken collision resistance (SHAttered); immediate compliance violation.';
+        break;
+      case '3DES':
+      case 'TDES':
+      case 'DES':
+        baseRisk = 95;
+        isQuantumSafe = false;
+        targetFipsRemediation = 'AES-256-GCM (NIST SP 800-38D)';
+        baseEffortDays = 8;
+        rationale = "Deprecated 64-bit block cipher vulnerable to Sweet32 and Grover's algorithm.";
+        break;
+      case 'RSA-2048':
+        baseRisk = 82;
+        isQuantumSafe = false;
+        targetFipsRemediation = selectAsymmetricTarget(asset.layer, asset.dataShelfLifeYears >= 15);
+        baseEffortDays = 12;
+        rationale =
+          "Integer factorization broken in polynomial time by Shor's algorithm on CRQC; active HNDL target.";
+        break;
+      case 'RSA-4096':
+        baseRisk = 76;
+        isQuantumSafe = false;
+        targetFipsRemediation = selectAsymmetricTarget(asset.layer, true);
+        baseEffortDays = 12;
+        rationale = "Shor's algorithm breaks RSA regardless of modulus length; migrate to lattice KEM/DSA.";
+        break;
+      case 'ECDSA-P256':
+      case 'ECDSA-P384':
+        baseRisk = 74;
+        isQuantumSafe = false;
+        targetFipsRemediation = selectAsymmetricTarget(asset.layer, asset.dataShelfLifeYears >= 15);
+        baseEffortDays = 9;
+        rationale = "Elliptic-curve discrete logarithm solved by Shor's algorithm; transition signatures to ML-DSA.";
+        break;
+      case 'X25519':
+      case 'ECDHE-P256':
+        baseRisk = 74;
+        isQuantumSafe = false;
+        targetFipsRemediation = 'Hybrid X25519MLKEM768 (NIST FIPS 203 / 0x11EC)';
+        baseEffortDays = 7;
+        rationale = 'Classical ephemeral ECDHE offers zero protection against Harvest-Now-Decrypt-Later collection.';
+        break;
+      case 'AES-128-CBC':
+      case 'AES-128-GCM':
+        baseRisk = 48;
+        isQuantumSafe = false;
+        targetFipsRemediation = 'AES-256-GCM (CNSA 2.0 128-bit Post-Grover)';
+        baseEffortDays = 6;
+        rationale = "Grover's quadratic speedup reduces AES-128 effective strength to 64 bits; upgrade to 256-bit AEAD.";
+        break;
+      case 'AES-256-GCM':
+      case 'CHACHA20-POLY1305':
+        baseRisk = 10;
+        isQuantumSafe = true;
+        targetFipsRemediation = 'Retain AES-256-GCM + Enforce HKDF-SHA256 PQC Key Wrapping';
+        baseEffortDays = 0;
+        rationale = "Provides 128-bit post-quantum symmetric security under Grover's bound; compliant with CNSA 2.0.";
+        break;
+      case 'X25519MLKEM768':
+        baseRisk = 8;
+        isQuantumSafe = true;
+        targetFipsRemediation = 'Compliant (Monitor IETF Finalize + Add ML-DSA-65 Certs)';
+        baseEffortDays = 0;
+        rationale = 'Hybrid classical + NIST FIPS 203 Category 3 key encapsulation active.';
+        break;
+      case 'ML-KEM-768':
+      case 'ML-DSA-65':
+        baseRisk = 6;
+        isQuantumSafe = true;
+        targetFipsRemediation = 'Compliant (NIST FIPS 203/204 Category 3)';
+        baseEffortDays = 0;
+        rationale = 'Post-quantum lattice primitive verified compliant with NIST FIPS 203/204.';
+        break;
+      case 'ML-KEM-1024':
+      case 'ML-DSA-87':
+        baseRisk = 4;
+        isQuantumSafe = true;
+        targetFipsRemediation = 'Compliant (CNSA 2.0 Category 5 Vault Profile)';
+        baseEffortDays = 0;
+        rationale = 'Highest NIST Category 5 lattice security level active.';
+        break;
+      default:
+        baseRisk = 65;
+        isQuantumSafe = false;
+        targetFipsRemediation = 'Audit & Migrate to NIST FIPS 203 ML-KEM-768 / FIPS 204 ML-DSA-65';
+        baseEffortDays = 10;
+        rationale = `Unclassified cryptographic primitive '${asset.algorithm}' requires crypto-agility review.`;
+        break;
+    }
+
+    let risk = baseRisk;
+    let effort = baseEffortDays;
+
+    if (!isQuantumSafe) {
+      if (asset.internetExposed) {
+        risk += 10;
+        effort += 2;
+      }
+      if (asset.dataShelfLifeYears >= quantumCrqcHorizonYears) {
+        risk += 8;
+      }
+      if (asset.requestsPerSecond >= 1000) {
+        risk += 5;
+        effort += 3;
+      }
+    }
+
+    const clampedRisk = clamp(risk, 0, 100);
+    const severity: CbomAssetFinding['severity'] = isQuantumSafe
+      ? 'COMPLIANT'
+      : clampedRisk >= 85
+        ? 'CRITICAL'
+        : clampedRisk >= 65
+          ? 'HIGH'
+          : 'MODERATE';
+
+    return {
+      assetId: asset.assetId,
+      serviceName: asset.serviceName,
+      layer: asset.layer,
+      currentAlgorithm: asset.algorithm,
+      isQuantumSafe,
+      riskScore: clampedRisk,
+      severity,
+      targetFipsRemediation,
+      estimatedEffortDays: effort,
+      rationale
+    };
+  });
+
+  findings.sort((a, b) => b.riskScore - a.riskScore || a.assetId.localeCompare(b.assetId));
+
+  const criticalCount = findings.filter((f) => f.severity === 'CRITICAL').length;
+  const highCount = findings.filter((f) => f.severity === 'HIGH').length;
+  const moderateCount = findings.filter((f) => f.severity === 'MODERATE').length;
+  const compliantCount = findings.filter((f) => f.severity === 'COMPLIANT').length;
+  const avgRisk = findings.reduce((acc, f) => acc + f.riskScore, 0) / findings.length;
+  const quantumReadinessScore = roundTo(clamp(100 - avgRisk, 0, 100), 1);
+  const totalMigrationEffortDays = findings.reduce((acc, f) => acc + f.estimatedEffortDays, 0);
+  const cnsa20Compliant = findings.every((f) => f.isQuantumSafe);
+
+  return {
+    totalAssets: findings.length,
+    criticalCount,
+    highCount,
+    moderateCount,
+    compliantCount,
+    quantumReadinessScore,
+    totalMigrationEffortDays,
+    cnsa20Compliant,
+    findings
+  };
+}
+
+export function remediateAssetAlgorithm(asset: CbomAssetInput): CbomAssetInput {
+  const norm = asset.algorithm.trim().toUpperCase();
+  if (['AES-256-GCM', 'X25519MLKEM768', 'ML-KEM-768', 'ML-KEM-1024', 'ML-DSA-65', 'ML-DSA-87'].includes(norm)) {
+    return asset;
+  }
+  if (norm === '3DES' || norm === 'AES-128-CBC' || norm === 'AES-128-GCM') {
+    return { ...asset, algorithm: 'AES-256-GCM', keySizeBits: 256 };
+  }
+  if (norm === 'SHA-1') {
+    return { ...asset, algorithm: 'ML-DSA-65', keySizeBits: 1952 };
+  }
+  const layer = asset.layer.toUpperCase();
+  if (layer.includes('JWT') || layer.includes('OAUTH') || layer.includes('SIGN')) {
+    return { ...asset, algorithm: 'ML-DSA-65', keySizeBits: 1952 };
+  }
+  if (layer.includes('KMS') || layer.includes('ENVELOPE')) {
+    return { ...asset, algorithm: 'ML-KEM-1024', keySizeBits: 1568 };
+  }
+  return { ...asset, algorithm: 'X25519MLKEM768', keySizeBits: 1216 };
+}
+
+export function generateNginxPqcConfig(serverName = 'vault.aegis-enterprise.internal'): string {
+  return `# AEGIS PQC VAULT // Nginx 1.27+ / OpenSSL 3.5+ Hybrid NIST FIPS 203 TLS 1.3 Profile
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name ${serverName};
+
+    # Enforce TLS 1.3 exclusively for hybrid post-quantum key exchange
+    ssl_protocols TLSv1.3;
+    ssl_prefer_server_ciphers off;
+
+    # Prioritize IETF X25519MLKEM768 (0x11EC) with classical X25519 fallback
+    ssl_ecdh_curve X25519MLKEM768:X25519:secp384r1;
+    ssl_conf_command Groups X25519MLKEM768:X25519;
+
+    # Certificate chain (supports dual ECDSA-P256 / ML-DSA-65 transition)
+    ssl_certificate     /etc/aegis/certs/fullchain-mldsa65.pem;
+    ssl_certificate_key /etc/aegis/certs/privkey-mldsa65.pem;
+
+    # Mitigate IW10 overhead on larger PQC certificate chains
+    ssl_session_tickets off;
+    ssl_session_cache shared:AEGIS_PQC:50m;
+    ssl_session_timeout 1d;
+
+    add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
+    add_header X-Aegis-PQC-Policy "NIST-FIPS-203-MLKEM768; FIPS-204-MLDSA65" always;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header X-TLS-KEX $ssl_curve;
+        proxy_set_header X-TLS-Cipher $ssl_cipher;
+    }
+}`;
+}
+
+export function generateEnvoyPqcConfig(clusterName = 'aegis_pqc_kms_cluster'): string {
+  return `# AEGIS PQC VAULT // Envoy Proxy 1.32+ BoringSSL Hybrid X25519MLKEM768 Listener
+static_resources:
+  listeners:
+    - name: aegis_pqc_ingress_443
+      address:
+        socket_address: { address: 0.0.0.0, port_value: 443 }
+      filter_chains:
+        - transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+              common_tls_context:
+                tls_params:
+                  tls_minimum_protocol_version: TLSv1_3
+                  tls_maximum_protocol_version: TLSv1_3
+                  ecdh_curves:
+                    - X25519MLKEM768
+                    - X25519
+                tls_certificates:
+                  - certificate_chain: { filename: "/etc/aegis/certs/fullchain.pem" }
+                    private_key: { filename: "/etc/aegis/certs/privkey.pem" }
+          filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: aegis_pqc_edge
+                route_config:
+                  name: local_route
+                  virtual_hosts:
+                    - name: pqc_vault
+                      domains: ["*"]
+                      routes:
+                        - match: { prefix: "/" }
+                          route: { cluster: ${clusterName} }`;
+}
+
+export function generateCycloneDxCbomJson(assets: CbomAssetInput[], audit: CbomAuditResult): string {
+  const doc = {
+    bomFormat: 'CycloneDX',
+    specVersion: '1.6',
+    version: 1,
+    metadata: {
+      timestamp: new Date().toISOString(),
+      tools: [{ vendor: 'Aegis PQC Vault', name: 'CBOM Quantum Risk Auditor', version: '1.0.0' }],
+      properties: [
+        { name: 'aegis:quantumReadinessScore', value: String(audit.quantumReadinessScore) },
+        { name: 'aegis:cnsa20Compliant', value: String(audit.cnsa20Compliant) },
+        { name: 'aegis:totalMigrationEffortDays', value: String(audit.totalMigrationEffortDays) }
+      ]
+    },
+    components: audit.findings.map((f) => {
+      const src = assets.find((a) => a.assetId === f.assetId);
+      return {
+        type: 'cryptographic-asset',
+        'bom-ref': f.assetId,
+        name: f.serviceName,
+        cryptoProperties: {
+          assetType: 'algorithm',
+          algorithmProperties: {
+            primitive: f.currentAlgorithm,
+            parameterSetIdentifier: String(src?.keySizeBits ?? 0),
+            quantumSafe: f.isQuantumSafe
+          }
+        },
+        properties: [
+          { name: 'aegis:layer', value: f.layer },
+          { name: 'aegis:riskScore', value: String(f.riskScore) },
+          { name: 'aegis:severity', value: f.severity },
+          { name: 'aegis:targetFipsRemediation', value: f.targetFipsRemediation },
+          { name: 'aegis:estimatedEffortDays', value: String(f.estimatedEffortDays) }
+        ]
+      };
+    })
+  };
+  return JSON.stringify(doc, null, 2);
+}
+
+export const DEFAULT_ENTERPRISE_CBOM: CbomAssetInput[] = [
+  {
+    assetId: 'CBOM-001',
+    serviceName: 'Global Payment Edge Gateway',
+    layer: 'Edge TLS',
+    algorithm: 'RSA-2048',
+    keySizeBits: 2048,
+    dataShelfLifeYears: 12,
+    requestsPerSecond: 6400,
+    internetExposed: true
+  },
+  {
+    assetId: 'CBOM-002',
+    serviceName: 'Firmware Archive Signing Pipeline',
+    layer: 'Code Signing',
+    algorithm: 'SHA-1',
+    keySizeBits: 160,
+    dataShelfLifeYears: 15,
+    requestsPerSecond: 15,
+    internetExposed: false
+  },
+  {
+    assetId: 'CBOM-003',
+    serviceName: 'Legacy Core Clearing Batch TDE',
+    layer: 'Database TDE',
+    algorithm: '3DES',
+    keySizeBits: 168,
+    dataShelfLifeYears: 10,
+    requestsPerSecond: 320,
+    internetExposed: false
+  },
+  {
+    assetId: 'CBOM-004',
+    serviceName: 'OIDC / OAuth2 Token Signer',
+    layer: 'JWT / OAuth',
+    algorithm: 'ECDSA-P256',
+    keySizeBits: 256,
+    dataShelfLifeYears: 7,
+    requestsPerSecond: 5200,
+    internetExposed: true
+  },
+  {
+    assetId: 'CBOM-005',
+    serviceName: 'Zero-Trust Service Mesh East-West',
+    layer: 'mTLS Mesh',
+    algorithm: 'X25519',
+    keySizeBits: 256,
+    dataShelfLifeYears: 10,
+    requestsPerSecond: 18500,
+    internetExposed: false
+  },
+  {
+    assetId: 'CBOM-006',
+    serviceName: 'Distributed Redis Session Envelope',
+    layer: 'KMS / Envelope',
+    algorithm: 'AES-128-CBC',
+    keySizeBits: 128,
+    dataShelfLifeYears: 3,
+    requestsPerSecond: 9100,
+    internetExposed: false
+  },
+  {
+    assetId: 'CBOM-007',
+    serviceName: 'Aegis Hybrid Ingress Proxy (Canary)',
+    layer: 'Edge TLS',
+    algorithm: 'X25519MLKEM768',
+    keySizeBits: 1216,
+    dataShelfLifeYears: 15,
+    requestsPerSecond: 4800,
+    internetExposed: true
+  },
+  {
+    assetId: 'CBOM-008',
+    serviceName: 'HSM Master Ledger AEAD Store',
+    layer: 'Database TDE',
+    algorithm: 'AES-256-GCM',
+    keySizeBits: 256,
+    dataShelfLifeYears: 20,
+    requestsPerSecond: 4100,
+    internetExposed: false
+  }
+];

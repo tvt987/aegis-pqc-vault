@@ -1,0 +1,353 @@
+openapi: 3.1.0
+info:
+  title: Aegis PQC Vault API
+  version: 1.0.0
+  description: >
+    Enterprise Post-Quantum Cryptography (NIST FIPS 203 ML-KEM & FIPS 204 ML-DSA)
+    Migration Analyzer, Mosca HNDL Risk Evaluator, CBOM Auditor, and Zero-Trust Hybrid
+    Envelope KMS API (.NET 10).
+  contact:
+    name: Truong Van Tinh
+    url: https://github.com/tvt987/aegis-pqc-vault
+servers:
+  - url: http://localhost:8080
+    description: Local .NET 10 Container Runtime
+paths:
+  /health:
+    get:
+      summary: Service health and NIST standards metadata
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+                  service:
+                    type: string
+                    example: aegis-pqc-vault-api
+                  standards:
+                    type: array
+                    items:
+                      type: string
+                  timestampUtc:
+                    type: string
+                    format: date-time
+  /api/v1/pqc/catalog:
+    get:
+      summary: List authoritative NIST FIPS 203/204 primitives and TLS 1.3 suites
+      operationId: getPqcCatalog
+      responses:
+        '200':
+          description: Complete cryptographic parameter matrix
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  primitives:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AlgorithmParameterSet'
+                  tlsSuites:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TlsSuiteProfile'
+  /api/v1/pqc/handshake:
+    post:
+      summary: Analyze TLS 1.3 hybrid PQC handshake wire bytes, MTU fragmentation, and latency
+      operationId: analyzeHandshake
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandshakeAnalysisRequest'
+      responses:
+        '200':
+          description: Deterministic handshake wire-budget and fragmentation telemetry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandshakeAnalysisResult'
+        '400':
+          description: Unknown TLS suite identifier
+  /api/v1/pqc/mosca-risk:
+    post:
+      summary: Evaluate Mosca's Inequality (X + Y > Z) Harvest-Now-Decrypt-Later exposure
+      operationId: evaluateMoscaRisk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoscaRiskRequest'
+      responses:
+        '200':
+          description: Quantified HNDL exposure window and migration deadline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MoscaRiskResult'
+  /api/v1/pqc/cbom-audit:
+    post:
+      summary: Score enterprise Cryptographic Bill of Materials (CBOM) and plan FIPS remediation
+      operationId: auditCbom
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CbomAuditRequest'
+      responses:
+        '200':
+          description: Portfolio quantum readiness score and prioritized asset findings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CbomAuditResult'
+  /api/v1/pqc/envelope-seal:
+    post:
+      summary: Seal confidential payload using HKDF-SHA256 hybrid KDF combiner and AES-256-GCM AEAD
+      operationId: sealEnvelope
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnvelopeSealRequest'
+      responses:
+        '200':
+          description: Sealed hybrid cryptographic envelope with HMAC-SHA256 key commitment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvelopeSealResult'
+        '400':
+          description: Invalid key parameters or malformed hex shared secret
+  /api/v1/pqc/envelope-verify:
+    post:
+      summary: Verify AES-256-GCM tag and HMAC-SHA256 key commitment and unseal payload
+      operationId: verifyEnvelope
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnvelopeVerifyRequest'
+      responses:
+        '200':
+          description: Verification outcome with recovered plaintext or tamper rejection status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvelopeVerifyResult'
+components:
+  schemas:
+    AlgorithmParameterSet:
+      type: object
+      properties:
+        id: { type: string }
+        standard: { type: string }
+        securityCategory: { type: integer }
+        publicKeyBytes: { type: integer }
+        privateKeyBytes: { type: integer }
+        ciphertextOrSignatureBytes: { type: integer }
+        sharedSecretBytes: { type: integer }
+        moduleRankK: { type: integer }
+        modulusQ: { type: integer }
+        isQuantumSafe: { type: boolean }
+    TlsSuiteProfile:
+      type: object
+      properties:
+        suiteId: { type: string }
+        displayName: { type: string }
+        ianaCodePoint: { type: string }
+        clientKeyShareBytes: { type: integer }
+        serverKeyShareBytes: { type: integer }
+        isHybrid: { type: boolean }
+        isQuantumSafe: { type: boolean }
+        nistSecurityCategory: { type: integer }
+    HandshakeAnalysisRequest:
+      type: object
+      required: [suiteId]
+      properties:
+        suiteId:
+          type: string
+          example: TLS13_X25519MLKEM768_ECDSA
+        mtuBytes:
+          type: integer
+          default: 1500
+        certChainLength:
+          type: integer
+          default: 2
+        networkRttMs:
+          type: number
+          default: 24.0
+        initCwndPackets:
+          type: integer
+          default: 10
+        isIpv6:
+          type: boolean
+          default: false
+    HandshakeAnalysisResult:
+      type: object
+      properties:
+        suiteId: { type: string }
+        displayName: { type: string }
+        ianaCodePoint: { type: string }
+        isQuantumSafe: { type: boolean }
+        isHybrid: { type: boolean }
+        nistSecurityCategory: { type: integer }
+        mtuBytes: { type: integer }
+        mssBytes: { type: integer }
+        clientHelloBytes: { type: integer }
+        serverHelloBytes: { type: integer }
+        certificateFlightBytes: { type: integer }
+        totalHandshakeBytes: { type: integer }
+        wireOverheadVsClassicalBytes: { type: integer }
+        wireOverheadRatio: { type: number }
+        clientHelloPackets: { type: integer }
+        serverFlightPackets: { type: integer }
+        exceedsClientHelloSingleMtu: { type: boolean }
+        exceedsServerInitCwnd: { type: boolean }
+        fragmentationRisk: { type: string, enum: [NONE, MODERATE, HIGH] }
+        cryptoCpuMs: { type: number }
+        networkLatencyMs: { type: number }
+        totalHandshakeLatencyMs: { type: number }
+        recommendation: { type: string }
+    MoscaRiskRequest:
+      type: object
+      required: [dataShelfLifeYears, migrationDurationYears, quantumCrqcHorizonYears]
+      properties:
+        dataShelfLifeYears: { type: number, example: 12 }
+        migrationDurationYears: { type: number, example: 3 }
+        quantumCrqcHorizonYears: { type: number, example: 9 }
+        isQuantumSafeSuite: { type: boolean, default: false }
+        baseYear: { type: integer, default: 2026 }
+    MoscaRiskResult:
+      type: object
+      properties:
+        totalProtectionHorizonYears: { type: number }
+        exposureWindowYears: { type: number }
+        urgencyRatio: { type: number }
+        hndlActiveNow: { type: boolean }
+        riskLevel: { type: string, enum: [MITIGATED, MODERATE, ELEVATED, HIGH, CRITICAL] }
+        breachProbabilityIndex: { type: number }
+        recommendedMigrationDeadlineYear: { type: integer }
+        assessmentSummary: { type: string }
+    CbomAssetInput:
+      type: object
+      required: [assetId, serviceName, layer, algorithm]
+      properties:
+        assetId: { type: string }
+        serviceName: { type: string }
+        layer: { type: string }
+        algorithm: { type: string }
+        keySizeBits: { type: integer }
+        dataShelfLifeYears: { type: number }
+        requestsPerSecond: { type: integer }
+        internetExposed: { type: boolean }
+    CbomAuditRequest:
+      type: object
+      required: [assets]
+      properties:
+        assets:
+          type: array
+          items:
+            $ref: '#/components/schemas/CbomAssetInput'
+        quantumCrqcHorizonYears:
+          type: number
+          default: 9.0
+    CbomAuditResult:
+      type: object
+      properties:
+        totalAssets: { type: integer }
+        criticalCount: { type: integer }
+        highCount: { type: integer }
+        moderateCount: { type: integer }
+        compliantCount: { type: integer }
+        quantumReadinessScore: { type: number }
+        totalMigrationEffortDays: { type: integer }
+        cnsa20Compliant: { type: boolean }
+        findings:
+          type: array
+          items:
+            type: object
+            properties:
+              assetId: { type: string }
+              serviceName: { type: string }
+              layer: { type: string }
+              currentAlgorithm: { type: string }
+              isQuantumSafe: { type: boolean }
+              riskScore: { type: integer }
+              severity: { type: string }
+              targetFipsRemediation: { type: string }
+              estimatedEffortDays: { type: integer }
+              rationale: { type: string }
+    EnvelopeSealRequest:
+      type: object
+      required: [keyId, tenantId, suiteId, plaintext]
+      properties:
+        keyId: { type: string, example: kms-mlkem768-prod-01 }
+        tenantId: { type: string, example: swiss-clearing-core }
+        suiteId: { type: string, example: X25519MLKEM768 }
+        plaintext: { type: string }
+        classicalSharedSecretHex: { type: string, nullable: true }
+        pqcSharedSecretHex: { type: string, nullable: true }
+    EnvelopeSealResult:
+      type: object
+      properties:
+        keyId: { type: string }
+        tenantId: { type: string }
+        suiteId: { type: string }
+        kdfAlgorithm: { type: string }
+        aeadAlgorithm: { type: string }
+        associatedData: { type: string }
+        saltBase64: { type: string }
+        nonceBase64: { type: string }
+        ciphertextBase64: { type: string }
+        authTagBase64: { type: string }
+        keyCommitmentHmacHex: { type: string }
+        plaintextSha256Hex: { type: string }
+        classicalSharedSecretHex: { type: string }
+        pqcSharedSecretHex: { type: string }
+        sealedAtUtc: { type: string, format: date-time }
+    EnvelopeVerifyRequest:
+      type: object
+      required:
+        - keyId
+        - tenantId
+        - suiteId
+        - associatedData
+        - saltBase64
+        - nonceBase64
+        - ciphertextBase64
+        - authTagBase64
+        - keyCommitmentHmacHex
+        - classicalSharedSecretHex
+        - pqcSharedSecretHex
+      properties:
+        keyId: { type: string }
+        tenantId: { type: string }
+        suiteId: { type: string }
+        associatedData: { type: string }
+        saltBase64: { type: string }
+        nonceBase64: { type: string }
+        ciphertextBase64: { type: string }
+        authTagBase64: { type: string }
+        keyCommitmentHmacHex: { type: string }
+        classicalSharedSecretHex: { type: string }
+        pqcSharedSecretHex: { type: string }
+    EnvelopeVerifyResult:
+      type: object
+      properties:
+        verified: { type: boolean }
+        recoveredPlaintext: { type: string, nullable: true }
+        keyCommitmentValid: { type: boolean }
+        statusMessage: { type: string }

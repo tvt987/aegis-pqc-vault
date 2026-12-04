@@ -1,0 +1,21 @@
+# .NET build artifacts
+bin/
+obj/
+*.user
+*.suo
+TestResults/
+
+# Node & Frontend
+node_modules/
+dist/
+.vite/
+coverage/
+*.log
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vs/
+.idea/
+.vscode/
+*.swp
