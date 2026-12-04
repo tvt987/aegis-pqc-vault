@@ -601,6 +601,25 @@ body {
   gap: 16px;
 }
 
+.bench-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1120px) {
+  .bench-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.data-table.compact th,
+.data-table.compact td {
+  padding: 8px 8px;
+  font-size: 11px;
+}
+
 @media (max-width: 1060px) {
   .charts-grid {
     grid-template-columns: 1fr;

@@ -151,7 +151,7 @@ export const QuicTransportBenchPanel: React.FC<QuicTransportBenchPanelProps> = (
           </div>
 
           {/* Dual Analytical Grid: SVG P50/P95/P99 Loss Curve + 3-Suite Anti-Amplification Matrix */}
-          <div className="charts-grid">
+          <div className="bench-grid">
             <div style={{ minWidth: 0 }}>
               <div
                 className="mono"
@@ -288,54 +288,63 @@ export const QuicTransportBenchPanel: React.FC<QuicTransportBenchPanelProps> = (
                 {copy.quicMatrixTitle}
               </div>
               <div className="table-wrap">
-                <table className="data-table">
+                <table className="data-table compact">
                   <thead>
                     <tr>
                       <th>PROFILE</th>
-                      <th>SRV FLIGHT</th>
+                      <th>FLIGHT</th>
                       <th>3.6KB CAP</th>
-                      <th>TCP P50/P95</th>
-                      <th>QUIC P50/P95</th>
+                      <th>TCP P50/95</th>
+                      <th>QUIC P50/95</th>
                       <th>VERDICT</th>
                     </tr>
                   </thead>
                   <tbody className="mono">
-                    {bench.profiles.map((p) => (
-                      <tr key={p.profileId}>
-                        <td style={{ fontWeight: 700, color: '#0f172a' }}>{p.displayName}</td>
-                        <td className="nowrap">
-                          {p.serverFlightBytes.toLocaleString()}B ({p.quicServerPackets}p)
-                        </td>
-                        <td className="nowrap">
-                          <span
-                            className={`severity-badge ${
-                              p.exceedsQuicAntiAmplification ? 'CRITICAL' : 'COMPLIANT'
-                            }`}
-                          >
-                            {p.quicAntiAmplificationRatio.toFixed(2)}x
-                          </span>
-                        </td>
-                        <td className="nowrap">
-                          {p.tcpP50Ms.toFixed(0)} / {p.tcpP95Ms.toFixed(0)}ms
-                        </td>
-                        <td className="nowrap" style={{ color: '#047857', fontWeight: 700 }}>
-                          {p.quicP50Ms.toFixed(0)} / {p.quicP95Ms.toFixed(0)}ms
-                        </td>
-                        <td className="nowrap">
-                          <span
-                            className={`severity-badge ${
-                              p.exceedsQuicAntiAmplification
-                                ? 'HIGH'
-                                : p.exceedsTcpIw10
-                                  ? 'MODERATE'
-                                  : 'COMPLIANT'
-                            }`}
-                          >
-                            {p.bottleneckVerdict}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    {bench.profiles.map((p) => {
+                      const compactVerdict = p.exceedsQuicAntiAmplification
+                        ? `ANTI-AMP ${p.quicAntiAmplificationRatio.toFixed(1)}x`
+                        : p.exceedsTcpIw10
+                          ? 'IW10 STALL'
+                          : enableQuic0Rtt
+                            ? 'QUIC 0-RTT'
+                            : 'QUIC -1 RTT';
+                      return (
+                        <tr key={p.profileId}>
+                          <td style={{ fontWeight: 700, color: '#0f172a' }}>{p.displayName}</td>
+                          <td className="nowrap">
+                            {p.serverFlightBytes.toLocaleString()}B ({p.quicServerPackets}p)
+                          </td>
+                          <td className="nowrap">
+                            <span
+                              className={`severity-badge ${
+                                p.exceedsQuicAntiAmplification ? 'CRITICAL' : 'COMPLIANT'
+                              }`}
+                            >
+                              {p.quicAntiAmplificationRatio.toFixed(2)}x
+                            </span>
+                          </td>
+                          <td className="nowrap">
+                            {p.tcpP50Ms.toFixed(0)}/{p.tcpP95Ms.toFixed(0)}ms
+                          </td>
+                          <td className="nowrap" style={{ color: '#047857', fontWeight: 700 }}>
+                            {p.quicP50Ms.toFixed(0)}/{p.quicP95Ms.toFixed(0)}ms
+                          </td>
+                          <td className="nowrap">
+                            <span
+                              className={`severity-badge ${
+                                p.exceedsQuicAntiAmplification
+                                  ? 'HIGH'
+                                  : p.exceedsTcpIw10
+                                    ? 'MODERATE'
+                                    : 'COMPLIANT'
+                              }`}
+                            >
+                              {compactVerdict}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
