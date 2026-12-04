@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Aegis PQC Vault API
-  version: 2.0.0
+  version: 3.0.0
   description: >
     Enterprise Post-Quantum Cryptography (NIST FIPS 203 ML-KEM & FIPS 204 ML-DSA)
     Migration Analyzer, Mosca HNDL Risk Evaluator, CBOM Auditor, NSA CNSA 2.0 Compliance Scorer,
-    Multi-Epoch Dual-Wrap KMS Rotation Simulator, and Zero-Trust Hybrid Envelope KMS API (.NET 10).
+    Multi-Epoch Dual-Wrap KMS Rotation Simulator, QUIC (RFC 9000) vs TCP IW10 PQC Transport
+    Benchmarker, and Zero-Trust Hybrid Envelope KMS API (.NET 10).
   contact:
     name: Truong Van Tinh
     url: https://github.com/tvt987/aegis-pqc-vault
@@ -183,6 +184,23 @@ paths:
                 $ref: '#/components/schemas/KmsRotationResult'
         '400':
           description: Unsupported target KEK profile
+  /api/v1/pqc/transport-bench:
+    post:
+      summary: Benchmark TCP IW10 vs QUIC (RFC 9000) 0-RTT/1-RTT PQC handshakes under packet loss and 3x anti-amplification
+      operationId: benchmarkQuicVsTcp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransportBenchRequest'
+      responses:
+        '200':
+          description: Deterministic P50/P95/P99 latency comparison across 3 suites and 0%-5% packet loss sweep
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransportBenchResult'
 components:
   schemas:
     AlgorithmParameterSet:
@@ -473,3 +491,70 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/KmsRotationPhase'
+    TransportBenchRequest:
+      type: object
+      properties:
+        baseRttMs: { type: number, default: 48.0, minimum: 10, maximum: 240 }
+        packetLossPct: { type: number, default: 1.2, minimum: 0, maximum: 5 }
+        certChainLength: { type: integer, default: 2, minimum: 1, maximum: 4 }
+        mtuBytes: { type: integer, default: 1500, minimum: 1280, maximum: 1500 }
+        quicAddressValidated: { type: boolean, default: false }
+        enableQuic0Rtt: { type: boolean, default: false }
+    TransportLossCurvePoint:
+      type: object
+      properties:
+        packetLossPct: { type: number }
+        tcpP50Ms: { type: number }
+        tcpP95Ms: { type: number }
+        tcpP99Ms: { type: number }
+        quicP50Ms: { type: number }
+        quicP95Ms: { type: number }
+        quicP99Ms: { type: number }
+    TransportSuiteBenchResult:
+      type: object
+      properties:
+        profileId: { type: string }
+        displayName: { type: string }
+        isQuantumSafe: { type: boolean }
+        clientInitialBytes: { type: integer }
+        serverFlightBytes: { type: integer }
+        tcpClientPackets: { type: integer }
+        tcpServerPackets: { type: integer }
+        quicClientPackets: { type: integer }
+        quicServerPackets: { type: integer }
+        exceedsTcpIw10: { type: boolean }
+        exceedsQuicAntiAmplification: { type: boolean }
+        quicAntiAmplificationRatio: { type: number }
+        tcpBaseRtts: { type: integer }
+        quicBaseRtts: { type: number }
+        tcpMeanMs: { type: number }
+        tcpP50Ms: { type: number }
+        tcpP95Ms: { type: number }
+        tcpP99Ms: { type: number }
+        quicMeanMs: { type: number }
+        quicP50Ms: { type: number }
+        quicP95Ms: { type: number }
+        quicP99Ms: { type: number }
+        quicAdvantageP95Ms: { type: number }
+        bottleneckVerdict: { type: string }
+    TransportBenchResult:
+      type: object
+      properties:
+        baseRttMs: { type: number }
+        packetLossPct: { type: number }
+        certChainLength: { type: integer }
+        mtuBytes: { type: integer }
+        tcpMssBytes: { type: integer }
+        quicInitialDatagramBytes: { type: integer }
+        quicAntiAmplificationBudgetBytes: { type: integer }
+        quicAddressValidated: { type: boolean }
+        enableQuic0Rtt: { type: boolean }
+        executiveRecommendation: { type: string }
+        profiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransportSuiteBenchResult'
+        pqcLossCurve:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransportLossCurvePoint'

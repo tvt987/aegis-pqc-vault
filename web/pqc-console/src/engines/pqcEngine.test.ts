@@ -1,10 +1,15 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_ENTERPRISE_CBOM,
   NIST_FIPS_PRIMITIVES,
+  QUIC_ANTI_AMPLIFICATION_BUDGET_BYTES,
+  QUIC_INITIAL_DATAGRAM_BYTES,
   TLS_SUITES,
   analyzeHandshake,
   auditCbomInventory,
+  benchmarkQuicVsTcp,
   classifyShorQubitScale,
   evaluateCnsaCompliance,
   evaluateMoscaRisk,
@@ -534,5 +539,166 @@ describe('Shor Qubit Classifier, Executive Dossier Exporters & i18n Parity', () 
       expect(emojiPattern.test(UI_COPY.EN[key as keyof typeof UI_COPY.EN])).toBe(false);
       expect(emojiPattern.test(UI_COPY.VI[key as keyof typeof UI_COPY.VI])).toBe(false);
     }
+  });
+});
+
+describe('QUIC (RFC 9000) vs TCP IW10 PQC Transport Stress Benchmarker', () => {
+  it('enforces RFC 9000 3x 1,200B = 3,600B anti-amplification budget identically to .NET 10', () => {
+    expect(QUIC_INITIAL_DATAGRAM_BYTES).toBe(1200);
+    expect(QUIC_ANTI_AMPLIFICATION_BUDGET_BYTES).toBe(3600);
+
+    const res = benchmarkQuicVsTcp({
+      baseRttMs: 48,
+      packetLossPct: 1.2,
+      certChainLength: 2,
+      mtuBytes: 1500,
+      quicAddressValidated: false,
+      enableQuic0Rtt: false
+    });
+
+    expect(res.profiles).toHaveLength(3);
+    expect(res.pqcLossCurve).toHaveLength(7);
+    expect(res.profiles[0].exceedsQuicAntiAmplification).toBe(false);
+    expect(res.profiles[1].exceedsQuicAntiAmplification).toBe(false);
+    expect(res.profiles[2].exceedsQuicAntiAmplification).toBe(true);
+    expect(res.profiles[2].serverFlightBytes).toBeGreaterThan(16_000);
+    expect(res.profiles[2].quicAntiAmplificationRatio).toBeGreaterThan(4.0);
+    expect(res.profiles[2].exceedsTcpIw10).toBe(true);
+  });
+
+  it('produces identical Mean/P50/P95/P99 at 0% packet loss', () => {
+    const res = benchmarkQuicVsTcp({ baseRttMs: 50, packetLossPct: 0, quicAddressValidated: true });
+    for (const p of res.profiles) {
+      expect(p.tcpMeanMs).toBe(p.tcpP50Ms);
+      expect(p.tcpP50Ms).toBe(p.tcpP95Ms);
+      expect(p.tcpP95Ms).toBe(p.tcpP99Ms);
+      expect(p.quicMeanMs).toBe(p.quicP50Ms);
+      expect(p.quicP50Ms).toBe(p.quicP95Ms);
+      expect(p.quicP95Ms).toBe(p.quicP99Ms);
+    }
+  });
+
+  it('preserves P50 <= P95 <= P99 quantile ordering and monotonic loss sweep', () => {
+    const res = benchmarkQuicVsTcp({ baseRttMs: 80, packetLossPct: 3.5, certChainLength: 3 });
+    for (const p of res.profiles) {
+      expect(p.tcpP50Ms).toBeLessThanOrEqual(p.tcpP95Ms);
+      expect(p.tcpP95Ms).toBeLessThanOrEqual(p.tcpP99Ms);
+      expect(p.quicP50Ms).toBeLessThanOrEqual(p.quicP95Ms);
+      expect(p.quicP95Ms).toBeLessThanOrEqual(p.quicP99Ms);
+    }
+    for (let i = 1; i < res.pqcLossCurve.length; i += 1) {
+      expect(res.pqcLossCurve[i].tcpP95Ms).toBeGreaterThanOrEqual(res.pqcLossCurve[i - 1].tcpP95Ms);
+      expect(res.pqcLossCurve[i].quicP95Ms).toBeGreaterThanOrEqual(res.pqcLossCurve[i - 1].quicP95Ms);
+    }
+  });
+
+  it('lifts QUIC anti-amplification stall when NEW_TOKEN address validation is enabled', () => {
+    const unval = benchmarkQuicVsTcp({ baseRttMs: 60, packetLossPct: 0, quicAddressValidated: false });
+    const val = benchmarkQuicVsTcp({ baseRttMs: 60, packetLossPct: 0, quicAddressValidated: true });
+    expect(unval.profiles[2].exceedsQuicAntiAmplification).toBe(true);
+    expect(val.profiles[2].exceedsQuicAntiAmplification).toBe(false);
+    expect(val.profiles[2].quicBaseRtts).toBeLessThan(unval.profiles[2].quicBaseRtts);
+    expect(val.profiles[2].quicP50Ms).toBeLessThan(unval.profiles[2].quicP50Ms);
+  });
+
+  it('achieves sub-1-RTT 0.5 RTT base latency on Hybrid X25519+ML-KEM-768 with QUIC 0-RTT', () => {
+    const oneRtt = benchmarkQuicVsTcp({ baseRttMs: 60, packetLossPct: 0, quicAddressValidated: true, enableQuic0Rtt: false });
+    const zeroRtt = benchmarkQuicVsTcp({ baseRttMs: 60, packetLossPct: 0, quicAddressValidated: true, enableQuic0Rtt: true });
+    expect(oneRtt.profiles[1].quicBaseRtts).toBe(1.0);
+    expect(zeroRtt.profiles[1].quicBaseRtts).toBe(0.5);
+    expect(zeroRtt.profiles[1].quicP50Ms).toBeLessThan(oneRtt.profiles[1].quicP50Ms);
+  });
+
+  it('matches exact Hybrid X25519+ML-KEM-768 wire bytes (1456B client / 2454B server)', () => {
+    const res = benchmarkQuicVsTcp({ baseRttMs: 40, packetLossPct: 0.5, certChainLength: 2 });
+    expect(res.profiles[1].clientInitialBytes).toBe(1456);
+    expect(res.profiles[1].serverFlightBytes).toBe(2454);
+    expect(res.profiles[1].exceedsQuicAntiAmplification).toBe(false);
+    expect(res.profiles[1].quicAdvantageP95Ms).toBeGreaterThan(0);
+  });
+
+  it('amplifies heavy ML-KEM-1024 + ML-DSA-65 tail latency over Classical at 5% loss', () => {
+    const res = benchmarkQuicVsTcp({ baseRttMs: 50, packetLossPct: 5.0, quicAddressValidated: true });
+    expect(res.profiles[2].tcpP99Ms).toBeGreaterThan(res.profiles[0].tcpP99Ms);
+    expect(res.profiles[2].quicP99Ms).toBeGreaterThan(res.profiles[0].quicP99Ms);
+    expect(res.profiles[2].tcpMeanMs).toBeGreaterThan(res.profiles[0].tcpMeanMs);
+  });
+
+  it('clamps extreme RTT, packet loss, certificate depth, and MTU inputs cleanly', () => {
+    const res = benchmarkQuicVsTcp({
+      baseRttMs: 999,
+      packetLossPct: 45,
+      certChainLength: 99,
+      mtuBytes: 400
+    });
+    expect(res.baseRttMs).toBe(240);
+    expect(res.packetLossPct).toBe(5);
+    expect(res.certChainLength).toBe(4);
+    expect(res.mtuBytes).toBe(1280);
+    expect(res.tcpMssBytes).toBe(1240);
+  });
+
+  it('scales latencies monotonically with RTT and increases server packets at MTU 1280', () => {
+    const lowRtt = benchmarkQuicVsTcp({ baseRttMs: 20, packetLossPct: 1 });
+    const highRtt = benchmarkQuicVsTcp({ baseRttMs: 180, packetLossPct: 1 });
+    for (let i = 0; i < 3; i += 1) {
+      expect(highRtt.profiles[i].tcpP50Ms).toBeGreaterThan(lowRtt.profiles[i].tcpP50Ms);
+      expect(highRtt.profiles[i].quicP50Ms).toBeGreaterThan(lowRtt.profiles[i].quicP50Ms);
+    }
+
+    const mtu1500 = benchmarkQuicVsTcp({ mtuBytes: 1500, certChainLength: 2 });
+    const mtu1280 = benchmarkQuicVsTcp({ mtuBytes: 1280, certChainLength: 2 });
+    expect(mtu1280.profiles[2].tcpServerPackets).toBeGreaterThan(mtu1500.profiles[2].tcpServerPackets);
+  });
+
+  it('handles deep 4-cert chains and full 4-corner fuzz grid with finite positive metrics', () => {
+    const grid = [
+      { baseRttMs: 10, packetLossPct: 0, certChainLength: 1, mtuBytes: 1500 },
+      { baseRttMs: 45, packetLossPct: 1.0, certChainLength: 2, mtuBytes: 1420 },
+      { baseRttMs: 120, packetLossPct: 2.5, certChainLength: 3, mtuBytes: 1280 },
+      { baseRttMs: 240, packetLossPct: 5.0, certChainLength: 4, mtuBytes: 1500 }
+    ];
+    for (const cfg of grid) {
+      const res = benchmarkQuicVsTcp(cfg);
+      for (const p of res.profiles) {
+        expect(Number.isFinite(p.tcpMeanMs) && p.tcpMeanMs > 0).toBe(true);
+        expect(Number.isFinite(p.quicMeanMs) && p.quicMeanMs > 0).toBe(true);
+        expect(p.tcpClientPackets).toBeGreaterThanOrEqual(1);
+        expect(p.quicServerPackets).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
+});
+
+describe('Security Hardening: Strict CSP, Zero-SAST & Zero-Emoji UI Invariants', () => {
+  it('enforces Strict CSP in index.html without unsafe-eval', () => {
+    const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
+    expect(html).toContain('Content-Security-Policy');
+    expect(html).toContain("script-src 'self'");
+    expect(html).toContain("object-src 'none'");
+    expect(html).not.toContain('unsafe-eval');
+  });
+
+  it('contains zero innerHTML, dangerouslySetInnerHTML, or eval across all frontend components', () => {
+    const compDir = resolve(process.cwd(), 'src/components');
+    const files = readdirSync(compDir).filter((f) => f.endsWith('.tsx'));
+    expect(files.length).toBeGreaterThanOrEqual(6);
+    for (const file of files) {
+      const content = readFileSync(join(compDir, file), 'utf-8');
+      expect(content).not.toMatch(/innerHTML/);
+      expect(content).not.toMatch(/dangerouslySetInnerHTML/);
+      expect(content).not.toMatch(/\beval\s*\(/);
+      expect(content).not.toMatch(/\p{Extended_Pictographic}/u);
+    }
+  });
+
+  it('lazy-loads Tabs 02/03/04, LatticeFortress3D, and QuicTransportBenchPanel via React.lazy', () => {
+    const appSrc = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf-8');
+    const latticeSrc = readFileSync(resolve(process.cwd(), 'src/components/WorkbenchTabLattice.tsx'), 'utf-8');
+    expect(appSrc).toContain("lazy(() => import('./components/WorkbenchTabWebCrypto'))");
+    expect(appSrc).toContain("lazy(() => import('./components/WorkbenchTabCbom'))");
+    expect(appSrc).toContain("lazy(() => import('./components/WorkbenchTabCnsaKms'))");
+    expect(latticeSrc).toContain("lazy(() => import('./LatticeFortress3D'))");
+    expect(latticeSrc).toContain("lazy(() => import('./QuicTransportBenchPanel'))");
   });
 });

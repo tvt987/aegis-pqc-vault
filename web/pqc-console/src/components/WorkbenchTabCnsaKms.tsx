@@ -689,3 +689,5 @@ export const WorkbenchTabCnsaKms: React.FC<WorkbenchTabCnsaKmsProps> = ({
     </div>
   );
 };
+
+export default WorkbenchTabCnsaKms;

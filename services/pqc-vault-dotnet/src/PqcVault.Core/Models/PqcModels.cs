@@ -243,3 +243,60 @@ public sealed record KmsRotationResult(
     string RollbackState,
     string Recommendation,
     IReadOnlyList<KmsRotationPhase> Phases);
+
+public sealed record TransportBenchRequest(
+    double BaseRttMs = 48.0,
+    double PacketLossPct = 1.2,
+    int CertChainLength = 2,
+    int MtuBytes = 1500,
+    bool QuicAddressValidated = false,
+    bool EnableQuic0Rtt = false);
+
+public sealed record TransportLossCurvePoint(
+    double PacketLossPct,
+    double TcpP50Ms,
+    double TcpP95Ms,
+    double TcpP99Ms,
+    double QuicP50Ms,
+    double QuicP95Ms,
+    double QuicP99Ms);
+
+public sealed record TransportSuiteBenchResult(
+    string ProfileId,
+    string DisplayName,
+    bool IsQuantumSafe,
+    int ClientInitialBytes,
+    int ServerFlightBytes,
+    int TcpClientPackets,
+    int TcpServerPackets,
+    int QuicClientPackets,
+    int QuicServerPackets,
+    bool ExceedsTcpIw10,
+    bool ExceedsQuicAntiAmplification,
+    double QuicAntiAmplificationRatio,
+    int TcpBaseRtts,
+    double QuicBaseRtts,
+    double TcpMeanMs,
+    double TcpP50Ms,
+    double TcpP95Ms,
+    double TcpP99Ms,
+    double QuicMeanMs,
+    double QuicP50Ms,
+    double QuicP95Ms,
+    double QuicP99Ms,
+    double QuicAdvantageP95Ms,
+    string BottleneckVerdict);
+
+public sealed record TransportBenchResult(
+    double BaseRttMs,
+    double PacketLossPct,
+    int CertChainLength,
+    int MtuBytes,
+    int TcpMssBytes,
+    int QuicInitialDatagramBytes,
+    int QuicAntiAmplificationBudgetBytes,
+    bool QuicAddressValidated,
+    bool EnableQuic0Rtt,
+    string ExecutiveRecommendation,
+    IReadOnlyList<TransportSuiteBenchResult> Profiles,
+    IReadOnlyList<TransportLossCurvePoint> PqcLossCurve);

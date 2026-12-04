@@ -16,13 +16,14 @@ app.UseCors();
 app.MapGet("/health", () => Results.Ok(new
 {
     status = "healthy",
-    version = "2.0.0",
+    version = "3.0.0",
     service = "aegis-pqc-vault-api",
     standards = new[]
     {
         "NIST FIPS 203 (ML-KEM)",
         "NIST FIPS 204 (ML-DSA)",
         "NSA CNSA 2.0 (2025-2033)",
+        "RFC 9000 / RFC 9002 QUIC Anti-Amplification",
         "RFC 8446 / IETF X25519MLKEM768"
     },
     timestampUtc = DateTimeOffset.UtcNow
@@ -99,6 +100,12 @@ app.MapPost("/api/v1/pqc/kms-rotation", (KmsRotationRequest request) =>
     {
         return Results.BadRequest(new { error = ex.Message });
     }
+});
+
+app.MapPost("/api/v1/pqc/transport-bench", (TransportBenchRequest request) =>
+{
+    var result = QuicHandshakeEngine.Benchmark(request);
+    return Results.Ok(result);
 });
 
 app.Run();

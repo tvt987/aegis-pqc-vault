@@ -96,6 +96,19 @@ export interface UiCopy {
   dossierJsonTab: string;
   dossierCopy: string;
   dossierDownload: string;
+  // v3.0 QUIC vs TCP Transport Benchmarker
+  quicBenchTitle: string;
+  quicBenchToggleOpen: string;
+  quicBenchToggleClose: string;
+  quicRttLabel: string;
+  quicLossLabel: string;
+  quicAddrValidOn: string;
+  quicAddrValidOff: string;
+  quicZeroRttOn: string;
+  quicZeroRttOff: string;
+  quicCurveTitle: string;
+  quicMatrixTitle: string;
+  loadingModule: string;
 }
 
 export const UI_COPY: Record<Lang, UiCopy> = {
@@ -108,7 +121,7 @@ export const UI_COPY: Record<Lang, UiCopy> = {
     tab03: '03 // ENTERPRISE CBOM & PLAYBOOK',
     tab04: '04 // CNSA 2.0 & KMS ZERO-DOWNTIME ROTATION',
     footerLeft:
-      'AEGIS PQC VAULT v2.0 // DETERMINISTIC .NET 10 + TYPESCRIPT CRYPTO-AGILITY TWIN // ZERO BACKEND COLD-START',
+      'AEGIS PQC VAULT v3.0 // DETERMINISTIC .NET 10 + TYPESCRIPT CRYPTO-AGILITY TWIN // STRICT CSP + LAZY CHUNKS',
     footerRight: 'ARCHITECT: TRUONG VAN TINH (github.com/tvt987/aegis-pqc-vault)',
     scenarioPresets: 'SCENARIO PRESETS:',
     presetHybridEdge: 'IETF HYBRID EDGE (2026)',
@@ -190,7 +203,19 @@ export const UI_COPY: Record<Lang, UiCopy> = {
     dossierMdTab: 'MARKDOWN EXECUTIVE DOSSIER (.MD)',
     dossierJsonTab: 'MACHINE-READABLE AUDIT JSON (.JSON)',
     dossierCopy: 'COPY DOSSIER',
-    dossierDownload: 'DOWNLOAD DOSSIER'
+    dossierDownload: 'DOWNLOAD DOSSIER',
+    quicBenchTitle: 'QUIC (RFC 9000) VS TCP IW10 PQC HANDSHAKE STRESS BENCHMARKER',
+    quicBenchToggleOpen: 'EXPAND TRANSPORT BENCH',
+    quicBenchToggleClose: 'COLLAPSE BENCH',
+    quicRttLabel: 'WAN PATH BASE RTT',
+    quicLossLabel: 'PACKET LOSS RATE',
+    quicAddrValidOn: 'NEW_TOKEN VALIDATED (3.6KB CAP LIFTED)',
+    quicAddrValidOff: 'UNVALIDATED PEER (3x 1,200B = 3,600B CAP)',
+    quicZeroRttOn: 'QUIC 0-RTT RESUMPTION: ON',
+    quicZeroRttOff: 'QUIC 1-RTT FULL HANDSHAKE',
+    quicCurveTitle: 'P50 / P95 / P99 HANDSHAKE LATENCY VS PACKET LOSS (ML-KEM-1024 + ML-DSA-65)',
+    quicMatrixTitle: 'TCP IW10 VS QUIC 3x ANTI-AMPLIFICATION COMPARISON MATRIX',
+    loadingModule: 'HYDRATING LAZY CRYPTOGRAPHY WORKBENCH MODULE...'
   },
   VI: {
     brandSubtitle: 'NEN TANG CHUYEN DOI MAT MA HAU LUONG TU & KMS ZERO-TRUST',
@@ -201,7 +226,7 @@ export const UI_COPY: Record<Lang, UiCopy> = {
     tab03: '03 // QUET CBOM DOANH NGHIEP & PLAYBOOK',
     tab04: '04 // TUAN THU CNSA 2.0 & XOAY KHOA KMS 0-DOWNTIME',
     footerLeft:
-      'AEGIS PQC VAULT v2.0 // BAN SAO DONG BO .NET 10 + TYPESCRIPT CRYPTO-AGILITY // KHONG COLD-START',
+      'AEGIS PQC VAULT v3.0 // BAN SAO DONG BO .NET 10 + TYPESCRIPT CRYPTO-AGILITY // STRICT CSP + LAZY CHUNKS',
     footerRight: 'KIEN TRUC SU: TRUONG VAN TINH (github.com/tvt987/aegis-pqc-vault)',
     scenarioPresets: 'KICH BAN MAU:',
     presetHybridEdge: 'IETF HYBRID EDGE (2026)',
@@ -283,6 +308,18 @@ export const UI_COPY: Record<Lang, UiCopy> = {
     dossierMdTab: 'HO SO DIEU HANH MARKDOWN (.MD)',
     dossierJsonTab: 'DU LIEU KIEM TOAN JSON (.JSON)',
     dossierCopy: 'SAO CHEP HO SO',
-    dossierDownload: 'TAI HO SO XUONG'
+    dossierDownload: 'TAI HO SO XUONG',
+    quicBenchTitle: 'DO LUONG QUIC (RFC 9000) VS TCP IW10 DUOI MAT GOI & CHONG KHUYEC DAI 3X',
+    quicBenchToggleOpen: 'MO RONG BO DO QUIC/TCP',
+    quicBenchToggleClose: 'THU GON BO DO',
+    quicRttLabel: 'DO TRE CO SO WAN (RTT)',
+    quicLossLabel: 'TY LE MAT GOI TIN',
+    quicAddrValidOn: 'DA XAC THUC NEW_TOKEN (GO GIOI HAN 3.6KB)',
+    quicAddrValidOff: 'CHUA XAC THUC PEER (GIOI HAN 3x 1,200B = 3,600B)',
+    quicZeroRttOn: 'QUIC 0-RTT TAI KET NOI: BAT',
+    quicZeroRttOff: 'QUIC 1-RTT BAT TAY DAY DU',
+    quicCurveTitle: 'DUONG CONG DO TRE P50 / P95 / P99 THEO MAT GOI (ML-KEM-1024 + ML-DSA-65)',
+    quicMatrixTitle: 'BANG SO SANH TCP IW10 VS QUIC ANTI-AMPLIFICATION 3X',
+    loadingModule: 'DANG TAI MODULE MAT MA LAZY-LOAD...'
   }
 };

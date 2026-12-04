@@ -352,3 +352,5 @@ export const WorkbenchTabWebCrypto: React.FC<{ lang: Lang }> = ({ lang }) => {
     </div>
   );
 };
+
+export default WorkbenchTabWebCrypto;

@@ -690,3 +690,5 @@ export const LatticeFortress3D: React.FC<LatticeFortress3DProps> = ({
     </div>
   );
 };
+
+export default LatticeFortress3D;

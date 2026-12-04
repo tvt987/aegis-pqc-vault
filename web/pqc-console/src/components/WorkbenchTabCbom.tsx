@@ -352,3 +352,5 @@ export const WorkbenchTabCbom: React.FC<{ crqcHorizonYears: number; lang: Lang }
     </div>
   );
 };
+
+export default WorkbenchTabCbom;

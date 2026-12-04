@@ -1,12 +1,25 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { analyzeHandshake, evaluateMoscaRisk } from './engines/pqcEngine';
 import { Lang, UI_COPY } from './i18n/translations';
 import { WorkbenchTabLattice } from './components/WorkbenchTabLattice';
-import { WorkbenchTabWebCrypto } from './components/WorkbenchTabWebCrypto';
-import { WorkbenchTabCbom } from './components/WorkbenchTabCbom';
-import { WorkbenchTabCnsaKms } from './components/WorkbenchTabCnsaKms';
+
+const WorkbenchTabWebCrypto = lazy(() => import('./components/WorkbenchTabWebCrypto'));
+const WorkbenchTabCbom = lazy(() => import('./components/WorkbenchTabCbom'));
+const WorkbenchTabCnsaKms = lazy(() => import('./components/WorkbenchTabCnsaKms'));
 
 type ActiveTab = 'LATTICE' | 'WEBCRYPTO' | 'CBOM' | 'CNSA_KMS';
+
+const ArchitecturalSkeleton: React.FC<{ label: string }> = ({ label }) => (
+  <div className="arch-skeleton" role="status" aria-live="polite">
+    <div className="mono" style={{ fontSize: 11, fontWeight: 700, color: '#1d4ed8' }}>
+      {label}
+    </div>
+    <div className="arch-skeleton-bar" style={{ width: '42%' }} />
+    <div className="arch-skeleton-bar" style={{ width: '88%' }} />
+    <div className="arch-skeleton-bar" style={{ width: '74%' }} />
+    <div className="arch-skeleton-bar" style={{ width: '61%' }} />
+  </div>
+);
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('LATTICE');
@@ -165,17 +178,27 @@ export const App: React.FC = () => {
           />
         )}
 
-        {activeTab === 'WEBCRYPTO' && <WorkbenchTabWebCrypto lang={lang} />}
+        {activeTab === 'WEBCRYPTO' && (
+          <Suspense fallback={<ArchitecturalSkeleton label={copy.loadingModule} />}>
+            <WorkbenchTabWebCrypto lang={lang} />
+          </Suspense>
+        )}
 
-        {activeTab === 'CBOM' && <WorkbenchTabCbom crqcHorizonYears={crqcHorizonYears} lang={lang} />}
+        {activeTab === 'CBOM' && (
+          <Suspense fallback={<ArchitecturalSkeleton label={copy.loadingModule} />}>
+            <WorkbenchTabCbom crqcHorizonYears={crqcHorizonYears} lang={lang} />
+          </Suspense>
+        )}
 
         {activeTab === 'CNSA_KMS' && (
-          <WorkbenchTabCnsaKms
-            lang={lang}
-            handshakeResult={handshakeResult}
-            moscaResult={moscaResult}
-            shorQubitCount={shorQubitCount}
-          />
+          <Suspense fallback={<ArchitecturalSkeleton label={copy.loadingModule} />}>
+            <WorkbenchTabCnsaKms
+              lang={lang}
+              handshakeResult={handshakeResult}
+              moscaResult={moscaResult}
+              shorQubitCount={shorQubitCount}
+            />
+          </Suspense>
         )}
       </main>
 

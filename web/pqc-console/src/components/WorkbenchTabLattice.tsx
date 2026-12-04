@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   HandshakeAnalysisResult,
   MoscaRiskResult,
@@ -6,8 +6,10 @@ import {
   TLS_SUITE_LIST
 } from '../engines/pqcEngine';
 import { Lang, UI_COPY } from '../i18n/translations';
-import { LatticeFortress3D } from './LatticeFortress3D';
 import { HandshakeMoscaChart } from './HandshakeMoscaChart';
+
+const LatticeFortress3D = lazy(() => import('./LatticeFortress3D'));
+const QuicTransportBenchPanel = lazy(() => import('./QuicTransportBenchPanel'));
 
 interface WorkbenchTabLatticeProps {
   suiteId: string;
@@ -374,19 +376,32 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
           </div>
         </div>
 
-        <LatticeFortress3D
-          suiteId={handshakeResult.suiteId}
-          isQuantumSafe={handshakeResult.isQuantumSafe}
-          isHybrid={handshakeResult.isHybrid}
-          nistCategory={handshakeResult.nistSecurityCategory}
-          shorAttackActive={shorAttackActive}
-          shorQubitCount={shorQubitCount}
-          setShorQubitCount={setShorQubitCount}
-          fragmentationRisk={handshakeResult.fragmentationRisk}
-          clientHelloBytes={handshakeResult.clientHelloBytes}
-          totalHandshakeBytes={handshakeResult.totalHandshakeBytes}
-          lang={lang}
-        />
+        <Suspense
+          fallback={
+            <div className="panel arch-skeleton" role="status" aria-live="polite">
+              <div className="mono" style={{ fontSize: 11, fontWeight: 700, color: '#1d4ed8' }}>
+                {copy.loadingModule}
+              </div>
+              <div className="arch-skeleton-bar" style={{ width: '50%' }} />
+              <div className="arch-skeleton-bar" style={{ width: '90%', height: 220 }} />
+              <div className="arch-skeleton-bar" style={{ width: '70%' }} />
+            </div>
+          }
+        >
+          <LatticeFortress3D
+            suiteId={handshakeResult.suiteId}
+            isQuantumSafe={handshakeResult.isQuantumSafe}
+            isHybrid={handshakeResult.isHybrid}
+            nistCategory={handshakeResult.nistSecurityCategory}
+            shorAttackActive={shorAttackActive}
+            shorQubitCount={shorQubitCount}
+            setShorQubitCount={setShorQubitCount}
+            fragmentationRisk={handshakeResult.fragmentationRisk}
+            clientHelloBytes={handshakeResult.clientHelloBytes}
+            totalHandshakeBytes={handshakeResult.totalHandshakeBytes}
+            lang={lang}
+          />
+        </Suspense>
       </div>
 
       {/* Dual Analytical SVG Charts */}
@@ -400,6 +415,25 @@ export const WorkbenchTabLattice: React.FC<WorkbenchTabLatticeProps> = ({
         onSelectSuite={setSuiteId}
         lang={lang}
       />
+
+      {/* v3.0 QUIC vs TCP IW10 Packet-Loss & Anti-Amplification Stress Benchmarker */}
+      <Suspense
+        fallback={
+          <div className="panel arch-skeleton" style={{ marginTop: 16 }} role="status">
+            <div className="mono" style={{ fontSize: 11, fontWeight: 700, color: '#1d4ed8' }}>
+              {copy.loadingModule}
+            </div>
+            <div className="arch-skeleton-bar" style={{ width: '65%' }} />
+            <div className="arch-skeleton-bar" style={{ width: '92%' }} />
+          </div>
+        }
+      >
+        <QuicTransportBenchPanel
+          mtuBytes={mtuBytes}
+          certChainLength={certChainLength}
+          lang={lang}
+        />
+      </Suspense>
 
       {/* Authoritative NIST FIPS 203 / 204 Parameter Reference Table */}
       <div className="panel" style={{ marginTop: 16 }}>

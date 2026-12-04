@@ -167,4 +167,50 @@ public sealed class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task TransportBenchEndpoint_ReturnsQuicAntiAmplificationAndLossCurve()
+    {
+        var response = await _client.PostAsJsonAsync("/api/v1/pqc/transport-bench", new TransportBenchRequest(
+            BaseRttMs: 52.0,
+            PacketLossPct: 1.5,
+            CertChainLength: 2,
+            MtuBytes: 1500,
+            QuicAddressValidated: false,
+            EnableQuic0Rtt: false));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<TransportBenchResult>();
+        Assert.NotNull(result);
+        Assert.Equal(3600, result.QuicAntiAmplificationBudgetBytes);
+        Assert.Equal(3, result.Profiles.Count);
+        Assert.Equal(7, result.PqcLossCurve.Count);
+        Assert.True(result.Profiles[2].ExceedsQuicAntiAmplification);
+    }
+
+    [Fact]
+    public async Task TransportBenchEndpoint_ValidatedQuic0Rtt_ReturnsImprovedHybridP50()
+    {
+        var response = await _client.PostAsJsonAsync("/api/v1/pqc/transport-bench", new TransportBenchRequest(
+            BaseRttMs: 64.0,
+            PacketLossPct: 0.0,
+            CertChainLength: 2,
+            QuicAddressValidated: true,
+            EnableQuic0Rtt: true));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<TransportBenchResult>();
+        Assert.NotNull(result);
+        Assert.False(result.Profiles[2].ExceedsQuicAntiAmplification);
+        Assert.Equal(0.5, result.Profiles[1].QuicBaseRtts);
+    }
+
+    [Fact]
+    public async Task HandshakeEndpoint_UnknownSuite_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync("/api/v1/pqc/handshake", new HandshakeAnalysisRequest(
+            SuiteId: "NON_EXISTENT_TLS_SUITE"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
 }

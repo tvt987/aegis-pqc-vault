@@ -232,6 +232,67 @@ export interface ExecutiveDossierInput {
   shorQubitCount: number;
 }
 
+export interface TransportBenchRequest {
+  baseRttMs?: number;
+  packetLossPct?: number;
+  certChainLength?: number;
+  mtuBytes?: number;
+  quicAddressValidated?: boolean;
+  enableQuic0Rtt?: boolean;
+}
+
+export interface TransportLossCurvePoint {
+  packetLossPct: number;
+  tcpP50Ms: number;
+  tcpP95Ms: number;
+  tcpP99Ms: number;
+  quicP50Ms: number;
+  quicP95Ms: number;
+  quicP99Ms: number;
+}
+
+export interface TransportSuiteBenchResult {
+  profileId: 'CLASSICAL_X25519_ECDSA' | 'HYBRID_X25519_MLKEM768' | 'PQC_MLKEM1024_MLDSA65';
+  displayName: string;
+  isQuantumSafe: boolean;
+  clientInitialBytes: number;
+  serverFlightBytes: number;
+  tcpClientPackets: number;
+  tcpServerPackets: number;
+  quicClientPackets: number;
+  quicServerPackets: number;
+  exceedsTcpIw10: boolean;
+  exceedsQuicAntiAmplification: boolean;
+  quicAntiAmplificationRatio: number;
+  tcpBaseRtts: number;
+  quicBaseRtts: number;
+  tcpMeanMs: number;
+  tcpP50Ms: number;
+  tcpP95Ms: number;
+  tcpP99Ms: number;
+  quicMeanMs: number;
+  quicP50Ms: number;
+  quicP95Ms: number;
+  quicP99Ms: number;
+  quicAdvantageP95Ms: number;
+  bottleneckVerdict: string;
+}
+
+export interface TransportBenchResult {
+  baseRttMs: number;
+  packetLossPct: number;
+  certChainLength: number;
+  mtuBytes: number;
+  tcpMssBytes: number;
+  quicInitialDatagramBytes: number;
+  quicAntiAmplificationBudgetBytes: number;
+  quicAddressValidated: boolean;
+  enableQuic0Rtt: boolean;
+  executiveRecommendation: string;
+  profiles: TransportSuiteBenchResult[];
+  pqcLossCurve: TransportLossCurvePoint[];
+}
+
 export const CLIENT_HELLO_BASE_BYTES = 240;
 export const SERVER_HELLO_BASE_BYTES = 148;
 export const X509_CERT_METADATA_OVERHEAD_BYTES = 420;
@@ -1437,4 +1498,307 @@ export function generateExecutiveDossierJson(input: ExecutiveDossierInput): stri
     null,
     2
   );
+}
+
+export const QUIC_INITIAL_DATAGRAM_BYTES = 1200;
+export const QUIC_ANTI_AMPLIFICATION_BUDGET_BYTES = 3600;
+const TRANSPORT_INIT_CWND_PACKETS = 10;
+const LOSS_SWEEP_POINTS = [0.0, 0.5, 1.0, 2.0, 3.0, 4.0, 5.0];
+
+interface TransportBenchProfileSpec {
+  profileId: TransportSuiteBenchResult['profileId'];
+  displayName: string;
+  isQuantumSafe: boolean;
+  clientKeyShareBytes: number;
+  serverKeyShareBytes: number;
+  sigPublicKeyBytes: number;
+  sigBytes: number;
+  kemCpuMs: number;
+  sigSignMs: number;
+  sigVerifyMs: number;
+}
+
+function buildTransportBenchProfiles(): TransportBenchProfileSpec[] {
+  const x25519 = NIST_FIPS_PRIMITIVES.X25519;
+  const ecdsa = NIST_FIPS_PRIMITIVES['ECDSA-P256'];
+  const kem768 = NIST_FIPS_PRIMITIVES['ML-KEM-768'];
+  const kem1024 = NIST_FIPS_PRIMITIVES['ML-KEM-1024'];
+  const dsa65 = NIST_FIPS_PRIMITIVES['ML-DSA-65'];
+
+  const x25519Cpu = x25519.keyGenOrSignMs + x25519.encapsOrVerifyMs + x25519.decapsMs;
+  const kem768Cpu = kem768.keyGenOrSignMs + kem768.encapsOrVerifyMs + kem768.decapsMs;
+  const kem1024Cpu = kem1024.keyGenOrSignMs + kem1024.encapsOrVerifyMs + kem1024.decapsMs;
+
+  return [
+    {
+      profileId: 'CLASSICAL_X25519_ECDSA',
+      displayName: 'Classical X25519 + ECDSA-P256',
+      isQuantumSafe: false,
+      clientKeyShareBytes: x25519.publicKeyBytes,
+      serverKeyShareBytes: x25519.ciphertextOrSignatureBytes,
+      sigPublicKeyBytes: ecdsa.publicKeyBytes,
+      sigBytes: ecdsa.ciphertextOrSignatureBytes,
+      kemCpuMs: x25519Cpu,
+      sigSignMs: ecdsa.keyGenOrSignMs,
+      sigVerifyMs: ecdsa.encapsOrVerifyMs
+    },
+    {
+      profileId: 'HYBRID_X25519_MLKEM768',
+      displayName: 'Hybrid X25519+ML-KEM-768 + ECDSA',
+      isQuantumSafe: true,
+      clientKeyShareBytes: x25519.publicKeyBytes + kem768.publicKeyBytes,
+      serverKeyShareBytes: x25519.ciphertextOrSignatureBytes + kem768.ciphertextOrSignatureBytes,
+      sigPublicKeyBytes: ecdsa.publicKeyBytes,
+      sigBytes: ecdsa.ciphertextOrSignatureBytes,
+      kemCpuMs: x25519Cpu + kem768Cpu,
+      sigSignMs: ecdsa.keyGenOrSignMs,
+      sigVerifyMs: ecdsa.encapsOrVerifyMs
+    },
+    {
+      profileId: 'PQC_MLKEM1024_MLDSA65',
+      displayName: 'ML-KEM-1024 + ML-DSA-65 Cert Chain',
+      isQuantumSafe: true,
+      clientKeyShareBytes: kem1024.publicKeyBytes,
+      serverKeyShareBytes: kem1024.ciphertextOrSignatureBytes,
+      sigPublicKeyBytes: dsa65.publicKeyBytes,
+      sigBytes: dsa65.ciphertextOrSignatureBytes,
+      kemCpuMs: kem1024Cpu,
+      sigSignMs: dsa65.keyGenOrSignMs,
+      sigVerifyMs: dsa65.encapsOrVerifyMs
+    }
+  ];
+}
+
+const TRANSPORT_BENCH_PROFILES = buildTransportBenchProfiles();
+
+function computeTransportQuantiles(
+  baseMs: number,
+  packetCount: number,
+  lossProb: number,
+  firstLossPenaltyMs: number,
+  additionalLossPenaltyMs: number
+): { meanMs: number; p50Ms: number; p95Ms: number; p99Ms: number } {
+  if (lossProb <= 0 || packetCount <= 0) {
+    const b = roundTo(baseMs, 2);
+    return { meanMs: b, p50Ms: b, p95Ms: b, p99Ms: b };
+  }
+
+  const pmf: number[] = new Array(packetCount + 1).fill(0);
+  pmf[0] = (1 - lossProb) ** packetCount;
+  const ratio = lossProb / (1 - lossProb);
+  for (let k = 0; k < packetCount; k += 1) {
+    pmf[k + 1] = ((pmf[k] * (packetCount - k)) / (k + 1)) * ratio;
+  }
+
+  let mean = 0;
+  let cdf = 0;
+  let p50 = baseMs;
+  let p95 = baseMs;
+  let p99 = baseMs;
+  let found50 = false;
+  let found95 = false;
+  let found99 = false;
+
+  for (let k = 0; k <= packetCount; k += 1) {
+    const penalty = k === 0 ? 0 : firstLossPenaltyMs + (k - 1) * additionalLossPenaltyMs;
+    const latency = baseMs + penalty;
+    mean += pmf[k] * latency;
+    cdf += pmf[k];
+
+    if (!found50 && cdf >= 0.5) {
+      p50 = latency;
+      found50 = true;
+    }
+    if (!found95 && cdf >= 0.95) {
+      p95 = latency;
+      found95 = true;
+    }
+    if (!found99 && cdf >= 0.99) {
+      p99 = latency;
+      found99 = true;
+    }
+  }
+
+  return {
+    meanMs: roundTo(mean, 2),
+    p50Ms: roundTo(p50, 2),
+    p95Ms: roundTo(p95, 2),
+    p99Ms: roundTo(p99, 2)
+  };
+}
+
+function evaluateTransportProfile(
+  profile: TransportBenchProfileSpec,
+  rttMs: number,
+  lossPct: number,
+  certChainLength: number,
+  tcpMss: number,
+  quicPayloadMss: number,
+  quicAddressValidated: boolean,
+  enableQuic0Rtt: boolean
+): TransportSuiteBenchResult {
+  const clientBytes = CLIENT_HELLO_BASE_BYTES + profile.clientKeyShareBytes;
+  const serverHelloBytes = SERVER_HELLO_BASE_BYTES + profile.serverKeyShareBytes;
+  const certFlightBytes =
+    certChainLength *
+      (X509_CERT_METADATA_OVERHEAD_BYTES + profile.sigPublicKeyBytes + profile.sigBytes) +
+    profile.sigBytes;
+  const serverFlightBytes = serverHelloBytes + certFlightBytes;
+  const cryptoCpuMs = profile.kemCpuMs + profile.sigSignMs + certChainLength * profile.sigVerifyMs;
+
+  const tcpClientPackets = Math.ceil(clientBytes / tcpMss);
+  const tcpServerPackets = Math.ceil(serverFlightBytes / tcpMss);
+  const exceedsTcpIw10 = tcpServerPackets > TRANSPORT_INIT_CWND_PACKETS;
+
+  const quicClientPackets = Math.ceil(clientBytes / quicPayloadMss);
+  const quicServerPackets = Math.ceil(serverFlightBytes / quicPayloadMss);
+
+  const antiAmpRatio = roundTo(serverFlightBytes / QUIC_ANTI_AMPLIFICATION_BUDGET_BYTES, 2);
+  const exceedsAntiAmp = !quicAddressValidated && serverFlightBytes > QUIC_ANTI_AMPLIFICATION_BUDGET_BYTES;
+
+  const tcpBaseRtts = 2 + (exceedsTcpIw10 ? 1 : 0);
+  const tcpBaseMs = tcpBaseRtts * rttMs + cryptoCpuMs;
+
+  let quicBaseRtts: number;
+  if (exceedsAntiAmp) {
+    const remaining = serverFlightBytes - QUIC_ANTI_AMPLIFICATION_BUDGET_BYTES;
+    const remainingPkts = Math.ceil(remaining / quicPayloadMss);
+    quicBaseRtts = 2.0 + (remainingPkts > TRANSPORT_INIT_CWND_PACKETS ? 1.0 : 0.0);
+  } else {
+    const quicIw10Penalty = quicServerPackets > TRANSPORT_INIT_CWND_PACKETS ? 1.0 : 0.0;
+    quicBaseRtts = enableQuic0Rtt && quicIw10Penalty === 0 ? 0.5 : 1.0 + quicIw10Penalty;
+  }
+  const quicBaseMs = quicBaseRtts * rttMs + cryptoCpuMs;
+
+  const lossProb = lossPct / 100;
+  const tcpTotalPkts = 2 + tcpClientPackets + tcpServerPackets;
+  const quicTotalPkts = quicClientPackets + quicServerPackets;
+
+  const tcpPtoMs = Math.max(rttMs * 1.5, 110);
+  const quicPtoMs = Math.max(rttMs * 1.15, 45);
+
+  const tcpQ = computeTransportQuantiles(tcpBaseMs, tcpTotalPkts, lossProb, tcpPtoMs, rttMs * 1.35);
+  const quicQ = computeTransportQuantiles(
+    quicBaseMs,
+    quicTotalPkts,
+    lossProb,
+    quicPtoMs,
+    rttMs * 1.1
+  );
+
+  const quicAdvantageP95Ms = roundTo(tcpQ.p95Ms - quicQ.p95Ms, 2);
+
+  let bottleneckVerdict: string;
+  if (exceedsAntiAmp) {
+    bottleneckVerdict = `ANTI-AMP STALL (${antiAmpRatio.toFixed(2)}x 3.6KB CAP)`;
+  } else if (exceedsTcpIw10) {
+    bottleneckVerdict = 'TCP IW10 STALL // VALIDATED QUIC FASTER';
+  } else if (enableQuic0Rtt) {
+    bottleneckVerdict = 'QUIC 0-RTT OPTIMAL (SUB-1-RTT)';
+  } else {
+    bottleneckVerdict = 'SINGLE-FLIGHT CLEAN (QUIC -1 RTT)';
+  }
+
+  return {
+    profileId: profile.profileId,
+    displayName: profile.displayName,
+    isQuantumSafe: profile.isQuantumSafe,
+    clientInitialBytes: clientBytes,
+    serverFlightBytes,
+    tcpClientPackets,
+    tcpServerPackets,
+    quicClientPackets,
+    quicServerPackets,
+    exceedsTcpIw10,
+    exceedsQuicAntiAmplification: exceedsAntiAmp,
+    quicAntiAmplificationRatio: antiAmpRatio,
+    tcpBaseRtts,
+    quicBaseRtts,
+    tcpMeanMs: tcpQ.meanMs,
+    tcpP50Ms: tcpQ.p50Ms,
+    tcpP95Ms: tcpQ.p95Ms,
+    tcpP99Ms: tcpQ.p99Ms,
+    quicMeanMs: quicQ.meanMs,
+    quicP50Ms: quicQ.p50Ms,
+    quicP95Ms: quicQ.p95Ms,
+    quicP99Ms: quicQ.p99Ms,
+    quicAdvantageP95Ms,
+    bottleneckVerdict
+  };
+}
+
+export function benchmarkQuicVsTcp(req: TransportBenchRequest = {}): TransportBenchResult {
+  const rttMs = clamp(req.baseRttMs ?? 48, 10, 240);
+  const lossPct = clamp(req.packetLossPct ?? 1.2, 0, 5);
+  const certChainLength = clamp(Math.round(req.certChainLength ?? 2), 1, 4);
+  const mtu = clamp(Math.round(req.mtuBytes ?? 1500), 1280, 1500);
+  const quicAddressValidated = req.quicAddressValidated ?? false;
+  const enableQuic0Rtt = req.enableQuic0Rtt ?? false;
+
+  const tcpMss = Math.max(536, mtu - 40);
+  const quicPayloadMss = Math.min(QUIC_INITIAL_DATAGRAM_BYTES, mtu - 48);
+
+  const profiles = TRANSPORT_BENCH_PROFILES.map((p) =>
+    evaluateTransportProfile(
+      p,
+      rttMs,
+      lossPct,
+      certChainLength,
+      tcpMss,
+      quicPayloadMss,
+      quicAddressValidated,
+      enableQuic0Rtt
+    )
+  );
+
+  const heavyProfile = TRANSPORT_BENCH_PROFILES[2];
+  const pqcLossCurve: TransportLossCurvePoint[] = LOSS_SWEEP_POINTS.map((sweepLoss) => {
+    const pt = evaluateTransportProfile(
+      heavyProfile,
+      rttMs,
+      sweepLoss,
+      certChainLength,
+      tcpMss,
+      quicPayloadMss,
+      quicAddressValidated,
+      enableQuic0Rtt
+    );
+    return {
+      packetLossPct: sweepLoss,
+      tcpP50Ms: pt.tcpP50Ms,
+      tcpP95Ms: pt.tcpP95Ms,
+      tcpP99Ms: pt.tcpP99Ms,
+      quicP50Ms: pt.quicP50Ms,
+      quicP95Ms: pt.quicP95Ms,
+      quicP99Ms: pt.quicP99Ms
+    };
+  });
+
+  const hybrid = profiles[1];
+  const heavy = profiles[2];
+
+  let executiveRecommendation: string;
+  if (heavy.exceedsQuicAntiAmplification) {
+    executiveRecommendation = `QUIC 3x ANTI-AMPLIFICATION TRAP (${heavy.serverFlightBytes.toLocaleString()}B > 3,600B): ML-KEM-1024 + ML-DSA-65 triggers +${(heavy.quicBaseRtts - 1).toFixed(0)} RTT stall on unvalidated peers. Enable QUIC NEW_TOKEN address validation + RFC 8879 Brotli cert compression, or deploy Hybrid X25519+ML-KEM-768 (${hybrid.quicP95Ms.toFixed(1)}ms P95).`;
+  } else if (enableQuic0Rtt) {
+    const sign = hybrid.quicAdvantageP95Ms >= 0 ? '+' : '';
+    executiveRecommendation = `QUIC 0-RTT + VALIDATED PEER OPTIMAL: Address validation lifts the 3,600B anti-amplification ceiling; Hybrid X25519+ML-KEM-768 achieves ${hybrid.quicP50Ms.toFixed(1)}ms P50 (${sign}${hybrid.quicAdvantageP95Ms.toFixed(1)}ms P95 delta vs TCP IW10).`;
+  } else {
+    executiveRecommendation = `VALIDATED QUIC 1-RTT ADVANTAGE: Eliminating TCP SYN/SYN-ACK saves ~${rttMs.toFixed(0)}ms baseline RTT; ML-KEM-1024 + ML-DSA-65 achieves ${heavy.quicP95Ms.toFixed(1)}ms P95 vs ${heavy.tcpP95Ms.toFixed(1)}ms on TCP IW10 at ${lossPct.toFixed(1)}% loss.`;
+  }
+
+  return {
+    baseRttMs: roundTo(rttMs, 2),
+    packetLossPct: roundTo(lossPct, 2),
+    certChainLength,
+    mtuBytes: mtu,
+    tcpMssBytes: tcpMss,
+    quicInitialDatagramBytes: QUIC_INITIAL_DATAGRAM_BYTES,
+    quicAntiAmplificationBudgetBytes: QUIC_ANTI_AMPLIFICATION_BUDGET_BYTES,
+    quicAddressValidated,
+    enableQuic0Rtt,
+    executiveRecommendation,
+    profiles,
+    pqcLossCurve
+  };
 }
