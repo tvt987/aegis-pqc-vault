@@ -10,8 +10,8 @@ describe('Wave 11 Field-Hardening Rules 1-12 & 60 FPS Smoothness Guards', () => 
     expect(rt).toContain('shadowMap.autoUpdate');
     expect(rt).toContain('fenceSync');
     expect(rt).toContain('SYNC_GPU_COMMANDS_COMPLETE');
-    expect(rt).toContain('this.frameCounter > 2');
-    expect(rt).toContain('Math.min(60, Math.round(this.fpsEma))');
+    expect(rt).toContain('telemetryWarmupSkip = 3');
+    expect(rt).toContain('Math.round(1000 / Math.max(displayedMs, 16.6667))');
     expect(rt).toContain("document.addEventListener('visibilitychange'");
     expect(rt).toContain('new IntersectionObserver');
     expect(rt).toContain('threshold: 0.05');

@@ -281,11 +281,14 @@ export function mountVaultOrreryScene(options: {
   });
 
   const bulkheadStoneMat = new THREE.MeshStandardMaterial({
-    color: '#dcd3c3',
+    color: '#e1d9ca',
     map: vaultStonePbr.map,
     normalMap: vaultStonePbr.normalMap,
-    normalScale: new THREE.Vector2(0.20, 0.20),
+    normalScale: new THREE.Vector2(0.24, 0.24),
     roughnessMap: vaultStonePbr.roughnessMap,
+    emissiveMap: vaultStonePbr.map,
+    emissive: new THREE.Color('#000000'),
+    emissiveIntensity: 0.0,
     roughness: 0.66,
     metalness: 0.08
   });
@@ -696,15 +699,36 @@ export function mountVaultOrreryScene(options: {
   });
   latticeGroup.add(new THREE.LineSegments(basisGeo, basisMat));
 
-  // Outer Classical RSA-2048 / X25519 Band (1 InstancedMesh of 24 Fluted Bronze Bars)
+  // Outer Classical RSA-2048 / X25519 Band (1 InstancedMesh of 24 Chamfered Beveled Bronze Bars)
   const rsaShardCount = 24;
   const rsaRingRadius = 2.96;
-  const rsaInstanced = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.68, 0.16, 0.22, 2, 2, 2),
-    rsaBronzeMat,
-    rsaShardCount
-  );
+  const rsaShardShape = new THREE.Shape();
+  const hw = 0.31;
+  const hh = 0.068;
+  const ch = 0.028;
+  rsaShardShape.moveTo(-hw + ch, -hh);
+  rsaShardShape.lineTo(hw - ch, -hh);
+  rsaShardShape.lineTo(hw, -hh + ch);
+  rsaShardShape.lineTo(hw, hh - ch);
+  rsaShardShape.lineTo(hw - ch, hh);
+  rsaShardShape.lineTo(-hw + ch, hh);
+  rsaShardShape.lineTo(-hw, hh - ch);
+  rsaShardShape.lineTo(-hw, -hh + ch);
+  rsaShardShape.closePath();
+  const rsaShardGeo = new THREE.ExtrudeGeometry(rsaShardShape, {
+    depth: 0.16,
+    bevelEnabled: true,
+    bevelThickness: 0.026,
+    bevelSize: 0.022,
+    bevelSegments: 2,
+    curveSegments: 1
+  });
+  rsaShardGeo.center();
+  rsaShardGeo.computeVertexNormals();
+  normalizeWorldSpaceBoxUVs(rsaShardGeo, 0.75);
+  const rsaInstanced = new THREE.InstancedMesh(rsaShardGeo, rsaBronzeMat, rsaShardCount);
   rsaInstanced.castShadow = true;
+  rsaInstanced.receiveShadow = true;
   rsaInstanced.userData.pickId = 'rsa-ring';
   const rsaGroup = new THREE.Group();
   rsaGroup.add(rsaInstanced);
@@ -808,6 +832,8 @@ export function mountVaultOrreryScene(options: {
   const colGold = new THREE.Color('#d4af5f');
   const colBronzeBase = new THREE.Color('#c88c52');
   const colBronzeEmissive = new THREE.Color('#281406');
+  const colShardCrimson = new THREE.Color('#991b1b');
+  const colShardCrimsonEmissive = new THREE.Color('#6b1418');
   const colBlack = new THREE.Color('#000000');
 
   const buildCalloutMeta = (
@@ -868,6 +894,8 @@ export function mountVaultOrreryScene(options: {
       rimLight.intensity = 0.85;
       runtime.renderer.toneMappingExposure = 1.07;
       bulkheadStoneMat.color.set('#e1d9ca');
+      bulkheadStoneMat.emissive.set('#000000');
+      bulkheadStoneMat.emissiveIntensity = 0.0;
       cutawayMat.uniforms.uBaseColor.value.set('#8f9baa');
       cutawayMat.uniforms.uSunColor.value.set('#fff3db');
       cutawayMat.uniforms.uAmbientColor.value.set('#d5dfea');
@@ -880,7 +908,9 @@ export function mountVaultOrreryScene(options: {
       rimLight.color.set('#2dd4bf');
       rimLight.intensity = 1.35;
       runtime.renderer.toneMappingExposure = 1.02;
-      bulkheadStoneMat.color.set('#2c3f59');
+      bulkheadStoneMat.color.set('#4c6788');
+      bulkheadStoneMat.emissive.set('#1c304d');
+      bulkheadStoneMat.emissiveIntensity = 0.38;
       cutawayMat.uniforms.uBaseColor.value.set('#5a6a80');
       cutawayMat.uniforms.uSunColor.value.set('#ffe0a6');
       cutawayMat.uniforms.uAmbientColor.value.set('#3f5d85');
@@ -1126,13 +1156,17 @@ export function mountVaultOrreryScene(options: {
 
     rsaGroup.rotation.y = t * (0.20 + shorBlend * qInt * 0.28);
     if (state.shorAttackActive) {
-      rsaBronzeMat.color.lerp(colRed, alpha);
-      rsaBronzeMat.emissive.lerp(colRed, alpha);
-      rsaBronzeMat.emissiveIntensity = 0.72;
+      rsaBronzeMat.color.lerp(colShardCrimson, alpha);
+      rsaBronzeMat.emissive.lerp(colShardCrimsonEmissive, alpha);
+      rsaBronzeMat.emissiveIntensity = 0.22;
+      rsaBronzeMat.metalness = 0.74;
+      rsaBronzeMat.roughness = 0.25;
     } else {
       rsaBronzeMat.color.lerp(colBronzeBase, alpha);
       rsaBronzeMat.emissive.lerp(colBronzeEmissive, alpha);
-      rsaBronzeMat.emissiveIntensity = 0.24 + duskBlend * 0.16;
+      rsaBronzeMat.emissiveIntensity = 0.22 + duskBlend * 0.14;
+      rsaBronzeMat.metalness = 0.78;
+      rsaBronzeMat.roughness = 0.28;
     }
 
     for (let i = 0; i < rsaShardCount; i += 1) {

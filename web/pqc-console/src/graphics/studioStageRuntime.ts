@@ -271,6 +271,7 @@ export class StudioStageRuntime {
   private lastTimestampMs = 0;
   private elapsedSec = 0;
   private frameCounter = 0;
+  private telemetryWarmupSkip = 3;
   private fpsEma = 60;
   private cpuMsEma = 1.8;
   private lastHudUpdateMs = 0;
@@ -333,6 +334,8 @@ export class StudioStageRuntime {
   public invalidateShadows(): void {
     if (this.isDisposed) return;
     this.renderer.shadowMap.needsUpdate = true;
+    // Skip the single shadow-rebake / shader-branch compile frame in telemetry EMA (Rule 14)
+    this.telemetryWarmupSkip = Math.max(this.telemetryWarmupSkip, 1);
   }
 
   public resize(): void {
@@ -470,26 +473,32 @@ export class StudioStageRuntime {
 
     this.frameCounter += 1;
 
-    // Skip first 2 shader-compile warmup frames in FPS EMA so hero HUD reports credible 60 FPS
-    if (this.frameCounter > 2) {
+    // Rule 3 + Rule 14: skip initial 3 shader-compile warmup frames (plus 1-frame state/shadow rebake)
+    // and derive FPS directly from the unified CPU work-time EMA (zero double-EMA contradiction lag!)
+    if (this.telemetryWarmupSkip > 0) {
+      this.telemetryWarmupSkip -= 1;
+    } else {
       this.cpuMsEma = this.cpuMsEma * 0.85 + cpuWorkMs * 0.15;
-      const instantFps = Math.min(60, 1000 / Math.max(this.cpuMsEma, 16.666));
-      this.fpsEma = this.fpsEma * 0.85 + instantFps * 0.15;
     }
+    const displayedMs = Math.max(0.1, Number(this.cpuMsEma.toFixed(1)));
+    const unifiedFps = Math.min(
+      60,
+      Math.max(1, Math.round(1000 / Math.max(displayedMs, 16.6667)))
+    );
+    this.fpsEma = unifiedFps;
 
     if (
       this.frameCounter === 1 ||
-      this.frameCounter === 3 ||
-      this.frameCounter === 5 ||
+      this.frameCounter === 4 ||
+      this.frameCounter === 6 ||
       this.frameCounter % 15 === 0
     ) {
       this.publishTelemetrySnapshot();
     }
 
-    if (nowMs - this.lastHudUpdateMs >= 320 || this.frameCounter === 3) {
+    if (nowMs - this.lastHudUpdateMs >= 320 || this.frameCounter === 4) {
       this.lastHudUpdateMs = nowMs;
-      const clampedHudFps = Math.min(60, Math.round(this.fpsEma));
-      this.onHudTick?.(clampedHudFps, this.cpuMsEma, this.tierProfile.tier);
+      this.onHudTick?.(unifiedFps, displayedMs, this.tierProfile.tier);
     }
 
     // Rule 11: Yield cleanly between paced frames on SwiftShader so Chromium compositor stays responsive
