@@ -109,8 +109,14 @@ export const WorkbenchTabWebCrypto: React.FC<{ lang: Lang }> = ({ lang }) => {
       <div className="kpi-grid">
         <div className="kpi-card accent-cobalt">
           <div className="kpi-label">{copy.wcKpiEngine}</div>
-          <div className="kpi-value">WEBCRYPTO</div>
-          <div className="kpi-meta">NATIVE crypto.subtle HARDWARE AES-NI</div>
+          <div className="kpi-value">
+            {envelope?.engineProvider === 'DETERMINISTIC_PURE_TS' ? 'PURE-TS' : 'WEBCRYPTO'}
+          </div>
+          <div className="kpi-meta">
+            {envelope?.engineProvider === 'DETERMINISTIC_PURE_TS'
+              ? 'NON-HTTPS SP 800-38D FALLBACK'
+              : 'NATIVE crypto.subtle HARDWARE AES-NI'}
+          </div>
         </div>
         <div className="kpi-card accent-cobalt">
           <div className="kpi-label">{copy.wcKpiKdf}</div>

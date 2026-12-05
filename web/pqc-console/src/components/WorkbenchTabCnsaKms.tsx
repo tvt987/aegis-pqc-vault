@@ -8,6 +8,7 @@ import {
   generateExecutiveDossierMarkdown,
   simulateKmsRotation
 } from '../engines/pqcEngine';
+import { buildKmsAuditLedger, verifyKmsAuditLedger } from '../engines/nttLatticeEngine';
 import { Lang, UI_COPY } from '../i18n/translations';
 
 interface WorkbenchTabCnsaKmsProps {
@@ -46,9 +47,10 @@ export const WorkbenchTabCnsaKms: React.FC<WorkbenchTabCnsaKmsProps> = ({
   const [soakHours, setSoakHours] = useState<number>(24);
   const [simulateCanaryFault, setSimulateCanaryFault] = useState<boolean>(false);
 
-  // Executive Dossier export state
+  // Executive Dossier export & SHA-256 Audit Ledger tamper test state
   const [dossierFormat, setDossierFormat] = useState<DossierFormat>('MARKDOWN');
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
+  const [tamperAuditSeq, setTamperAuditSeq] = useState<number | null>(null);
 
   const cnsaResult = useMemo(
     () =>
@@ -63,17 +65,16 @@ export const WorkbenchTabCnsaKms: React.FC<WorkbenchTabCnsaKmsProps> = ({
     [evaluationYear, swSigningPct, edgeTlsPct, netVpnPct, osKmsPct, symAes256Pct]
   );
 
-  const kmsResult = useMemo(
-    () =>
-      simulateKmsRotation({
-        vaultedSecretsCount: vaultedSecretsMillions * 1_000_000,
-        hsmClusterNodes: hsmNodes,
-        targetKekProfile,
-        rewrapBatchSize: batchSize,
-        maxBackgroundCpuBudgetPct: cpuBudgetPct,
-        dualWrapSoakHours: soakHours,
-        simulateCanaryFault
-      }),
+  const kmsRequest = useMemo(
+    () => ({
+      vaultedSecretsCount: vaultedSecretsMillions * 1_000_000,
+      hsmClusterNodes: hsmNodes,
+      targetKekProfile,
+      rewrapBatchSize: batchSize,
+      maxBackgroundCpuBudgetPct: cpuBudgetPct,
+      dualWrapSoakHours: soakHours,
+      simulateCanaryFault
+    }),
     [
       vaultedSecretsMillions,
       hsmNodes,
@@ -84,6 +85,25 @@ export const WorkbenchTabCnsaKms: React.FC<WorkbenchTabCnsaKmsProps> = ({
       simulateCanaryFault
     ]
   );
+
+  const kmsResult = useMemo(() => simulateKmsRotation(kmsRequest), [kmsRequest]);
+
+  const auditLedger = useMemo(() => buildKmsAuditLedger(kmsRequest), [kmsRequest]);
+
+  const auditVerify = useMemo(() => {
+    const entries =
+      tamperAuditSeq === null
+        ? auditLedger.entries
+        : auditLedger.entries.map((entry) =>
+            entry.sequence === tamperAuditSeq ? { ...entry, state: 'FORGED_AUDIT_BYPASS' } : entry
+          );
+    return verifyKmsAuditLedger(
+      entries,
+      auditLedger.targetKekProfile,
+      auditLedger.vaultedSecretsCount,
+      auditLedger.hsmClusterNodes
+    );
+  }, [auditLedger, tamperAuditSeq]);
 
   const dossierContent = useMemo(() => {
     const payload = {
@@ -646,7 +666,82 @@ export const WorkbenchTabCnsaKms: React.FC<WorkbenchTabCnsaKmsProps> = ({
         </div>
       </div>
 
-      {/* Bottom Panel: 1-Click Executive Migration Dossier Exporter (Markdown & JSON) */}
+      {/* Deterministic SHA-256 Hash-Chained Key-Rotation Audit Ledger */}
+      <div className="panel" style={{ marginBottom: 16 }}>
+        <div className="panel-header">
+          <div className="btn-row" style={{ alignItems: 'center' }}>
+            <h3 className="panel-title">
+              {lang === 'VI'
+                ? 'SỔ CÁI KIỂM TOÁN XOAY KHÓA SHA-256 (ĐỒNG BỘ .NET 10)'
+                : 'SHA-256 HASH-CHAINED KMS ROTATION AUDIT LEDGER (.NET 10 PARITY)'}
+            </h3>
+            <span className={`severity-badge ${auditVerify.valid ? 'COMPLIANT' : 'CRITICAL'}`}>
+              {auditVerify.valid
+                ? 'CHAIN VERIFIED'
+                : `TAMPER BROKEN AT SEQ #${auditVerify.brokenAtSequence}`}
+            </span>
+          </div>
+          <div className="btn-row">
+            <button
+              type="button"
+              className={`btn sm ${tamperAuditSeq !== null ? 'danger' : 'danger-outline'}`}
+              onClick={() => setTamperAuditSeq((prev) => (prev === null ? 3 : null))}
+            >
+              {tamperAuditSeq !== null
+                ? lang === 'VI'
+                  ? 'Khôi Phục Chuỗi'
+                  : 'Restore Ledger Chain'
+                : lang === 'VI'
+                  ? 'Thử Giả Mạo P3'
+                  : 'Probe Tamper P3'}
+            </button>
+          </div>
+        </div>
+        <div className="panel-body">
+          <div className="control-group" style={{ marginBottom: 10 }}>
+            <div className="control-label">
+              <span>ROOT MERKLE / CHAIN DIGEST (SHA-256)</span>
+              <span className="control-val">
+                {auditVerify.valid ? 'EXACT MATCH' : 'SIGNATURE MISMATCH'}
+              </span>
+            </div>
+            <div className="hex-field">{auditLedger.rootHashHex}</div>
+          </div>
+          <div className="table-wrap scroll-contain">
+            <table className="data-table compact">
+              <thead>
+                <tr>
+                  <th>SEQ</th>
+                  <th>PHASE</th>
+                  <th>STATE</th>
+                  <th>PREV HASH (PREFIX)</th>
+                  <th>ENTRY SHA-256 (PREFIX)</th>
+                </tr>
+              </thead>
+              <tbody className="mono">
+                {auditLedger.entries.map((entry) => {
+                  const isTampered = tamperAuditSeq === entry.sequence;
+                  return (
+                    <tr key={entry.sequence}>
+                      <td style={{ fontWeight: 700 }}>#{entry.sequence}</td>
+                      <td>{entry.phaseId}</td>
+                      <td>
+                        <span className={`severity-badge ${isTampered ? 'CRITICAL' : 'COMPLIANT'}`}>
+                          {isTampered ? 'FORGED_AUDIT_BYPASS' : entry.state}
+                        </span>
+                      </td>
+                      <td>{entry.prevHashHex.slice(0, 16)}</td>
+                      <td style={{ fontWeight: 700 }}>{entry.entryHashHex.slice(0, 24)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Panel: 1-Click Executive Migration Dossier Exporter (Markdown, JSON & A4 PDF) */}
       <div className="panel">
         <div className="panel-header">
           <div className="btn-row" style={{ alignItems: 'center' }}>
@@ -680,10 +775,17 @@ export const WorkbenchTabCnsaKms: React.FC<WorkbenchTabCnsaKmsProps> = ({
             <button type="button" className="btn primary sm" onClick={handleDownloadDossier}>
               {copy.dossierDownload}
             </button>
+            <button
+              type="button"
+              className="btn emerald sm"
+              onClick={() => window.print()}
+            >
+              {lang === 'VI' ? 'In Playbook PDF A4' : 'Export A4 PDF'}
+            </button>
           </div>
         </div>
         <div className="panel-body">
-          <pre className="code-block">{dossierContent}</pre>
+          <pre className="code-block scroll-contain">{dossierContent}</pre>
         </div>
       </div>
     </div>

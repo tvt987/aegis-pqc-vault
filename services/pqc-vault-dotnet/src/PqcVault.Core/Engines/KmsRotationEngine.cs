@@ -1,13 +1,18 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using PqcVault.Core.Models;
 
 namespace PqcVault.Core.Engines;
 
 /// <summary>
 /// Multi-epoch dual-wrap KMS zero-downtime key rotation simulator for 100K-100M vaulted secrets.
-/// Models FIPS 203 ML-KEM KEK re-wrapping throughput, transient storage overhead, and circuit-breaker rollback.
+/// Models FIPS 203 ML-KEM KEK re-wrapping throughput, transient storage overhead, circuit-breaker rollback,
+/// and deterministic SHA-256 hash-chained key-rotation audit ledger.
 /// </summary>
 public static class KmsRotationEngine
 {
+    public const string GenesisHashHex = "0000000000000000000000000000000000000000000000000000000000000000";
     public static KmsRotationResult Simulate(KmsRotationRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -112,5 +117,126 @@ public static class KmsRotationEngine
             RollbackState: rollbackState,
             Recommendation: recommendation,
             Phases: phases);
+    }
+
+    public static KmsAuditLedgerResult BuildAuditLedger(KmsRotationRequest request)
+    {
+        var sim = Simulate(request);
+        var entries = new List<KmsAuditLedgerEntry>(sim.Phases.Count);
+        var prevHash = GenesisHashHex;
+
+        for (var idx = 0; idx < sim.Phases.Count; idx++)
+        {
+            var seq = idx + 1;
+            var phase = sim.Phases[idx];
+            var entryHash = ComputeEntryHash(
+                prevHash,
+                seq,
+                phase.PhaseId,
+                phase.EpochLabel,
+                phase.State,
+                phase.ActiveReadEpochs,
+                phase.WriteMode,
+                phase.DurationHours,
+                sim.TargetKekProfile,
+                sim.VaultedSecretsCount,
+                sim.HsmClusterNodes,
+                phase.RollbackSafe);
+
+            entries.Add(new KmsAuditLedgerEntry(
+                Sequence: seq,
+                PhaseId: phase.PhaseId,
+                EpochLabel: phase.EpochLabel,
+                State: phase.State,
+                ActiveReadEpochs: phase.ActiveReadEpochs,
+                WriteMode: phase.WriteMode,
+                DurationHours: phase.DurationHours,
+                RollbackSafe: phase.RollbackSafe,
+                PrevHashHex: prevHash,
+                EntryHashHex: entryHash));
+
+            prevHash = entryHash;
+        }
+
+        var verify = VerifyAuditLedger(
+            entries,
+            sim.TargetKekProfile,
+            sim.VaultedSecretsCount,
+            sim.HsmClusterNodes);
+
+        return new KmsAuditLedgerResult(
+            TargetKekProfile: sim.TargetKekProfile,
+            VaultedSecretsCount: sim.VaultedSecretsCount,
+            HsmClusterNodes: sim.HsmClusterNodes,
+            SimulateCanaryFault: sim.SimulateCanaryFault,
+            GenesisHashHex: GenesisHashHex,
+            RootHashHex: prevHash,
+            ChainValid: verify.Valid,
+            Entries: entries);
+    }
+
+    public static KmsAuditVerifyResult VerifyAuditLedger(
+        IReadOnlyList<KmsAuditLedgerEntry> entries,
+        string targetKekProfile,
+        long vaultedSecretsCount,
+        int hsmClusterNodes)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var prevHash = GenesisHashHex;
+
+        for (var idx = 0; idx < entries.Count; idx++)
+        {
+            var e = entries[idx];
+            var expected = ComputeEntryHash(
+                prevHash,
+                e.Sequence,
+                e.PhaseId,
+                e.EpochLabel,
+                e.State,
+                e.ActiveReadEpochs,
+                e.WriteMode,
+                e.DurationHours,
+                targetKekProfile,
+                vaultedSecretsCount,
+                hsmClusterNodes,
+                e.RollbackSafe);
+
+            if (!string.Equals(e.PrevHashHex, prevHash, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(e.EntryHashHex, expected, StringComparison.OrdinalIgnoreCase))
+            {
+                return new KmsAuditVerifyResult(
+                    Valid: false,
+                    BrokenAtSequence: e.Sequence,
+                    ExpectedRootHashHex: expected);
+            }
+
+            prevHash = expected;
+        }
+
+        return new KmsAuditVerifyResult(
+            Valid: true,
+            BrokenAtSequence: null,
+            ExpectedRootHashHex: prevHash);
+    }
+
+    private static string ComputeEntryHash(
+        string prevHash,
+        int sequence,
+        string phaseId,
+        string epochLabel,
+        string state,
+        string activeReadEpochs,
+        string writeMode,
+        double durationHours,
+        string targetKekProfile,
+        long vaultedSecretsCount,
+        int hsmClusterNodes,
+        bool rollbackSafe)
+    {
+        var durStr = durationHours.ToString("F2", CultureInfo.InvariantCulture);
+        var rollbackToken = rollbackSafe ? "SAFE" : "FINAL";
+        var payload = $"{prevHash}|{sequence}|{phaseId}|{epochLabel}|{state}|{activeReadEpochs}|{writeMode}|{durStr}|{targetKekProfile}|{vaultedSecretsCount}|{hsmClusterNodes}|{rollbackToken}";
+        var digest = SHA256.HashData(Encoding.UTF8.GetBytes(payload));
+        return Convert.ToHexString(digest).ToLowerInvariant();
     }
 }

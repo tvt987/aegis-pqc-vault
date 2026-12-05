@@ -38,8 +38,8 @@ public static class EnvelopeCryptoEngine
         var classicalSecret = ParseOrGenerateSecret(request.ClassicalSharedSecretHex);
         var pqcSecret = ParseOrGenerateSecret(request.PqcSharedSecretHex);
 
-        var salt = RandomNumberGenerator.GetBytes(SaltBytes);
-        var nonce = RandomNumberGenerator.GetBytes(NonceBytes);
+        var salt = ParseOrGenerateBase64(request.SaltBase64, SaltBytes, nameof(request.SaltBase64));
+        var nonce = ParseOrGenerateBase64(request.NonceBase64, NonceBytes, nameof(request.NonceBase64));
 
         var associatedData = $"{request.KeyId.Trim()}|{suiteId}|{request.TenantId.Trim()}";
         var aadBytes = Encoding.UTF8.GetBytes(associatedData);
@@ -158,6 +158,22 @@ public static class EnvelopeCryptoEngine
         if (decoded.Length != KeyBytes)
         {
             throw new ArgumentException($"Shared secret must be exactly {KeyBytes} bytes ({KeyBytes * 2} hex chars).", nameof(hex));
+        }
+
+        return decoded;
+    }
+
+    private static byte[] ParseOrGenerateBase64(string? base64, int expectedLength, string paramName)
+    {
+        if (string.IsNullOrWhiteSpace(base64))
+        {
+            return RandomNumberGenerator.GetBytes(expectedLength);
+        }
+
+        var decoded = Convert.FromBase64String(base64.Trim());
+        if (decoded.Length != expectedLength)
+        {
+            throw new ArgumentException($"Parameter '{paramName}' must decode to exactly {expectedLength} bytes.", paramName);
         }
 
         return decoded;

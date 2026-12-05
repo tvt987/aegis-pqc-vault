@@ -137,7 +137,9 @@ public sealed record EnvelopeSealRequest(
     string SuiteId,
     string Plaintext,
     string? ClassicalSharedSecretHex = null,
-    string? PqcSharedSecretHex = null);
+    string? PqcSharedSecretHex = null,
+    string? SaltBase64 = null,
+    string? NonceBase64 = null);
 
 public sealed record EnvelopeSealResult(
     string KeyId,
@@ -300,3 +302,57 @@ public sealed record TransportBenchResult(
     string ExecutiveRecommendation,
     IReadOnlyList<TransportSuiteBenchResult> Profiles,
     IReadOnlyList<TransportLossCurvePoint> PqcLossCurve);
+
+public sealed record NttMultiplyRequest(
+    IReadOnlyList<int> PolyA,
+    IReadOnlyList<int> PolyB);
+
+public sealed record NttMultiplyResult(
+    int RingDimensionN,
+    int ModulusQ,
+    int PrimitiveRootZeta,
+    IReadOnlyList<int> ProductCoefficients,
+    IReadOnlyList<int> First16Coefficients,
+    IReadOnlyList<int> NttProductFirst8,
+    bool MatchesSchoolbookNegacyclic,
+    long WeightedChecksumMod1e9Plus7);
+
+public sealed record SecurityBitStrengthProfile(
+    string AlgorithmId,
+    string Standard,
+    int NistCategory,
+    int ClassicalBits,
+    int QuantumCoreSvpOrGroverBits,
+    int GroverSymmetricEquivalentBits,
+    bool ShorBroken,
+    int? ShorLogicalQubitsRequired,
+    int LatticeDimensionN,
+    int ModulusQ,
+    string HardnessAssumption);
+
+public sealed record KmsAuditLedgerEntry(
+    int Sequence,
+    string PhaseId,
+    string EpochLabel,
+    string State,
+    string ActiveReadEpochs,
+    string WriteMode,
+    double DurationHours,
+    bool RollbackSafe,
+    string PrevHashHex,
+    string EntryHashHex);
+
+public sealed record KmsAuditLedgerResult(
+    string TargetKekProfile,
+    long VaultedSecretsCount,
+    int HsmClusterNodes,
+    bool SimulateCanaryFault,
+    string GenesisHashHex,
+    string RootHashHex,
+    bool ChainValid,
+    IReadOnlyList<KmsAuditLedgerEntry> Entries);
+
+public sealed record KmsAuditVerifyResult(
+    bool Valid,
+    int? BrokenAtSequence,
+    string ExpectedRootHashHex);

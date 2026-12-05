@@ -671,12 +671,14 @@ describe('QUIC (RFC 9000) vs TCP IW10 PQC Transport Stress Benchmarker', () => {
 });
 
 describe('Security Hardening: Strict CSP, Zero-SAST & Zero-Emoji UI Invariants', () => {
-  it('enforces Strict CSP in index.html without unsafe-eval', () => {
+  it('enforces Strict CSP in index.html without unsafe-eval or external CDN URLs', () => {
     const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf-8');
     expect(html).toContain('Content-Security-Policy');
     expect(html).toContain("script-src 'self'");
     expect(html).toContain("object-src 'none'");
     expect(html).not.toContain('unsafe-eval');
+    expect(html).not.toContain('fonts.googleapis.com');
+    expect(html).not.toContain('unpkg.com');
   });
 
   it('contains zero innerHTML, dangerouslySetInnerHTML, or eval across all frontend components', () => {
@@ -692,13 +694,9 @@ describe('Security Hardening: Strict CSP, Zero-SAST & Zero-Emoji UI Invariants',
     }
   });
 
-  it('lazy-loads Tabs 02/03/04, LatticeFortress3D, and QuicTransportBenchPanel via React.lazy', () => {
+  it('lazy-loads VaultOrreryStage3D and deferred WorkbenchDeepSuite via React.lazy', () => {
     const appSrc = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf-8');
-    const latticeSrc = readFileSync(resolve(process.cwd(), 'src/components/WorkbenchTabLattice.tsx'), 'utf-8');
-    expect(appSrc).toContain("lazy(() => import('./components/WorkbenchTabWebCrypto'))");
-    expect(appSrc).toContain("lazy(() => import('./components/WorkbenchTabCbom'))");
-    expect(appSrc).toContain("lazy(() => import('./components/WorkbenchTabCnsaKms'))");
-    expect(latticeSrc).toContain("lazy(() => import('./LatticeFortress3D'))");
-    expect(latticeSrc).toContain("lazy(() => import('./QuicTransportBenchPanel'))");
+    expect(appSrc).toContain("lazy(() => import('./components/VaultOrreryStage3D'))");
+    expect(appSrc).toContain("lazy(() => import('./components/WorkbenchDeepSuite'))");
   });
 });

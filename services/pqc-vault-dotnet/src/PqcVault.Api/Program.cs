@@ -108,6 +108,37 @@ app.MapPost("/api/v1/pqc/transport-bench", (TransportBenchRequest request) =>
     return Results.Ok(result);
 });
 
+app.MapPost("/api/v1/pqc/ntt-multiply", (NttMultiplyRequest request) =>
+{
+    try
+    {
+        var result = NttLatticeEngine.MultiplyAndVerify(request);
+        return Results.Ok(result);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapGet("/api/v1/pqc/security-profiles", () => Results.Ok(new
+{
+    profiles = LatticeSecurityEngine.Profiles.Values
+}));
+
+app.MapPost("/api/v1/pqc/kms-audit-ledger", (KmsRotationRequest request) =>
+{
+    try
+    {
+        var result = KmsRotationEngine.BuildAuditLedger(request);
+        return Results.Ok(result);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 app.Run();
 
 public partial class Program;

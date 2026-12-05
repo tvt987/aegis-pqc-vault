@@ -184,6 +184,47 @@ paths:
                 $ref: '#/components/schemas/KmsRotationResult'
         '400':
           description: Unsupported target KEK profile
+  /api/v1/pqc/ntt-multiply:
+    post:
+      summary: Execute exact NIST FIPS 203 NTT polynomial multiplication in Z_3329[X]/(X^256+1) and verify against schoolbook convolution
+      operationId: multiplyNttPolynomials
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [a, b]
+              properties:
+                a:
+                  type: array
+                  items: { type: integer }
+                b:
+                  type: array
+                  items: { type: integer }
+      responses:
+        '200':
+          description: Exact NTT domain product, polynomial coefficients mod 3329, and parity check
+  /api/v1/pqc/security-profiles:
+    get:
+      summary: List classical/quantum Core-SVP, Grover symmetric, and Shor CRQC security bit-strength profiles
+      operationId: getSecurityProfiles
+      responses:
+        '200':
+          description: Array of 11 classical and FIPS 203/204 cryptographic bit-strength profiles
+  /api/v1/pqc/kms-audit-ledger:
+    post:
+      summary: Generate deterministic SHA-256 hash-chained KMS rotation audit ledger across P0-P4 epochs
+      operationId: buildKmsAuditLedger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KmsRotationRequest'
+      responses:
+        '200':
+          description: Hash-chained 5-phase KMS audit ledger with genesis hash and verified head hash
   /api/v1/pqc/transport-bench:
     post:
       summary: Benchmark TCP IW10 vs QUIC (RFC 9000) 0-RTT/1-RTT PQC handshakes under packet loss and 3x anti-amplification
