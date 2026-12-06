@@ -16,6 +16,8 @@ import {
   createShorQuantumBeamMaterial
 } from './pqcShaders';
 import { StudioStageRuntime, dampFactor, dampValue } from './studioStageRuntime';
+import { createLivingVaultActors } from './livingVaultActors';
+import type { VaultCeremonyPhaseId } from '../engines/vaultActivityDirector';
 
 export type VaultCameraPreset = 'HERO' | 'LATTICE_MACRO' | 'HSM_CUTAWAY' | 'TOP_GIMBAL';
 export type VaultPickTargetId = 'ml-kem-core' | 'rsa-ring' | 'hsm-housing' | 'celestial-gimbal';
@@ -32,6 +34,7 @@ export interface VaultSceneState {
   encapsFlowActive: boolean;
   lightingMode: VaultLightingMode;
   cameraPreset: VaultCameraPreset;
+  ceremonyPhase: VaultCeremonyPhaseId;
   paused: boolean;
   clientHelloBytes: number;
   mssBytes: number;
@@ -58,8 +61,8 @@ const ORRERY_CENTER_Y = 3.22;
 
 const CAMERA_PRESETS: Record<VaultCameraPreset, CameraGoal> = {
   HERO: {
-    pos: new THREE.Vector3(6.3, 4.85, 7.6),
-    lookAt: new THREE.Vector3(0, 2.48, 0)
+    pos: new THREE.Vector3(6.95, 5.0, 8.65),
+    lookAt: new THREE.Vector3(-0.35, 2.38, 0.25)
   },
   LATTICE_MACRO: {
     pos: new THREE.Vector3(2.8, 3.85, 3.75),
@@ -793,6 +796,19 @@ export function mountVaultOrreryScene(options: {
   );
   encapsGroup.add(packetInst);
 
+  // Wave 18 Living World & Interactive Actors: Chief Cryptographer, HSM Console, Shor Probe & Hex Lattice Shield
+  const livingActors = createLivingVaultActors({
+    scene,
+    orreryCenterY: ORRERY_CENTER_Y,
+    registry: reg,
+    materials: {
+      titaniumMat,
+      goldMat,
+      prussianMat
+    },
+    contactShadowTex
+  });
+
   let state: VaultSceneState = { ...options.initialState };
   let orbitYawOffset = 0;
   let orbitPitchOffset = 0;
@@ -821,7 +837,8 @@ export function mountVaultOrreryScene(options: {
     rsaInstanced,
     hsmShroudMesh,
     outerRingMesh,
-    midRingMesh
+    midRingMesh,
+    ...livingActors.pickables
   ];
 
   const colRed = new THREE.Color('#dc2626');
@@ -921,6 +938,7 @@ export function mountVaultOrreryScene(options: {
       !prev ||
       prev.cutawayActive !== next.cutawayActive ||
       prev.shorAttackActive !== next.shorAttackActive ||
+      prev.ceremonyPhase !== next.ceremonyPhase ||
       prev.suiteId !== next.suiteId
     ) {
       runtime.invalidateShadows();
@@ -1062,12 +1080,14 @@ export function mountVaultOrreryScene(options: {
     const alpha = dampFactor(6.5, dt);
     const camAlpha = dampFactor(5.8, dt);
 
+    const effectiveShorActive =
+      state.shorAttackActive || state.ceremonyPhase === 'QUANTUM_ATTACK';
     duskBlend = dampValue(duskBlend, state.lightingMode === 'VAULT_DUSK' ? 1 : 0, 7.5, dt);
     cutawayBlend = dampValue(cutawayBlend, state.cutawayActive ? 1 : 0, 7.5, dt);
-    shorBlend = dampValue(shorBlend, state.shorAttackActive ? 1 : 0, 6.5, dt);
+    shorBlend = dampValue(shorBlend, effectiveShorActive ? 1 : 0, 6.5, dt);
 
     const qInt = state.shorIntensityNorm;
-    const targetFracture = state.shorAttackActive ? 0.52 + qInt * 0.72 : 0;
+    const targetFracture = effectiveShorActive ? 0.52 + qInt * 0.72 : 0;
     fractureFactor = dampValue(fractureFactor, targetFracture, 5.5, dt);
 
     const goal = CAMERA_PRESETS[state.cameraPreset];
@@ -1114,7 +1134,7 @@ export function mountVaultOrreryScene(options: {
     innerGimbalGroup.rotation.y = -t * 0.38;
     innerGimbalGroup.rotation.x = Math.cos(t * 0.45) * 0.25;
 
-    const coreBreached = state.shorAttackActive && !state.isQuantumSafe;
+    const coreBreached = effectiveShorActive && !state.isQuantumSafe;
     crystalMat.uniforms.uTime.value = t;
     crystalMat.uniforms.uShorIntensity.value = shorBlend * (0.45 + qInt * 0.55);
     crystalMat.uniforms.uIsPqcArmed.value = state.isQuantumSafe ? 1.0 : 0.0;
@@ -1159,7 +1179,7 @@ export function mountVaultOrreryScene(options: {
     }
 
     rsaGroup.rotation.y = t * (0.20 + shorBlend * qInt * 0.28);
-    if (state.shorAttackActive) {
+    if (effectiveShorActive) {
       rsaBronzeMat.color.lerp(colShardCrimson, alpha);
       rsaBronzeMat.emissive.lerp(colShardCrimsonEmissive, alpha);
       rsaBronzeMat.emissiveIntensity = 0.22;
@@ -1239,6 +1259,16 @@ export function mountVaultOrreryScene(options: {
       }
       packetInst.instanceMatrix.needsUpdate = true;
     }
+
+    livingActors.update({
+      dt,
+      time: t,
+      phaseId: state.ceremonyPhase,
+      isQuantumSafe: state.isQuantumSafe,
+      shorAttackActive: effectiveShorActive,
+      duskBlend,
+      reducedMotion
+    });
   });
 
   return {

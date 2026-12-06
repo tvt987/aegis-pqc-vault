@@ -183,6 +183,10 @@ export interface HeroChromeCopy {
   footerRight: string;
   shortcutTitle: string;
   shortcutClose: string;
+  ceremonyTitle: string;
+  autoCycleOn: string;
+  autoCycleOff: string;
+  docsLauncher: string;
 }
 
 export const HERO_COPY: Record<Lang, HeroChromeCopy> = {
@@ -232,7 +236,11 @@ export const HERO_COPY: Record<Lang, HeroChromeCopy> = {
     footerLeft: 'AEGIS PQC VAULT // .NET 10 + TYPESCRIPT PARITY // FIPS 203/204 + CNSA 2.0',
     footerRight: 'ARCHITECT: TRUONG VAN TINH',
     shortcutTitle: 'STUDIO SHORTCUTS',
-    shortcutClose: 'ESC'
+    shortcutClose: 'ESC',
+    ceremonyTitle: 'LIVING CEREMONY',
+    autoCycleOn: 'Auto: ON',
+    autoCycleOff: 'Auto-Cycle',
+    docsLauncher: 'Docs & Tech'
   },
   VI: {
     brandSub: 'KHO HSM LATTICE FIPS 203 / 204',
@@ -280,6 +288,10 @@ export const HERO_COPY: Record<Lang, HeroChromeCopy> = {
     footerLeft: 'AEGIS PQC VAULT // ĐỒNG BỘ .NET 10 + TYPESCRIPT // FIPS 203/204 + CNSA 2.0',
     footerRight: 'KIẾN TRÚC SƯ: TRƯƠNG VĂN TÌNH',
     shortcutTitle: 'PHÍM TẮT STUDIO',
-    shortcutClose: 'ESC'
+    shortcutClose: 'ESC',
+    ceremonyTitle: 'NGHI THỨC VAULT',
+    autoCycleOn: 'Tự Động: BẬT',
+    autoCycleOff: 'Tự Động',
+    docsLauncher: 'Tài Liệu'
   }
 };

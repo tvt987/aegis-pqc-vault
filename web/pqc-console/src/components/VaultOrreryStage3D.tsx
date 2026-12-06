@@ -8,8 +8,15 @@ import {
   mountVaultOrreryScene
 } from '../graphics/vaultOrreryScene';
 import { VaultLightingMode } from '../graphics/proceduralPmrem';
+import {
+  VAULT_CEREMONY_PHASES,
+  VaultCeremonyPhaseId,
+  getVaultCeremonyPhaseSpec
+} from '../engines/vaultActivityDirector';
+import type { Lang } from '../i18n/translations';
 
 export interface VaultOrreryStage3DProps {
+  lang: Lang;
   suiteId: string;
   isQuantumSafe: boolean;
   isHybrid: boolean;
@@ -21,6 +28,8 @@ export interface VaultOrreryStage3DProps {
   encapsFlowActive: boolean;
   lightingMode: VaultLightingMode;
   cameraPreset: VaultCameraPreset;
+  ceremonyPhase: VaultCeremonyPhaseId;
+  ceremonyAutoCycle: boolean;
   paused: boolean;
   clientHelloBytes: number;
   mssBytes: number;
@@ -40,14 +49,20 @@ export interface VaultOrreryStage3DProps {
     statusDeflected: string;
     statusArmed: string;
     statusExposed: string;
+    ceremonyTitle: string;
+    autoCycleOn: string;
+    autoCycleOff: string;
   };
   onCameraPresetChange: (preset: VaultCameraPreset) => void;
   onLightingModeToggle: () => void;
   onTogglePause: () => void;
   onPickTarget: (targetId: VaultPickTargetId) => void;
+  onSelectCeremonyPhase: (phaseId: VaultCeremonyPhaseId) => void;
+  onToggleCeremonyAutoCycle: () => void;
 }
 
 export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
+  lang,
   suiteId,
   isQuantumSafe,
   isHybrid,
@@ -59,6 +74,8 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
   encapsFlowActive,
   lightingMode,
   cameraPreset,
+  ceremonyPhase,
+  ceremonyAutoCycle,
   paused,
   clientHelloBytes,
   mssBytes,
@@ -68,7 +85,9 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
   onCameraPresetChange,
   onLightingModeToggle,
   onTogglePause,
-  onPickTarget
+  onPickTarget,
+  onSelectCeremonyPhase,
+  onToggleCeremonyAutoCycle
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<VaultOrreryController | null>(null);
@@ -93,6 +112,7 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
     encapsFlowActive,
     lightingMode,
     cameraPreset,
+    ceremonyPhase,
     paused,
     clientHelloBytes,
     mssBytes,
@@ -159,6 +179,7 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
       encapsFlowActive,
       lightingMode,
       cameraPreset,
+      ceremonyPhase,
       paused,
       clientHelloBytes,
       mssBytes,
@@ -178,6 +199,7 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
     encapsFlowActive,
     lightingMode,
     cameraPreset,
+    ceremonyPhase,
     paused,
     clientHelloBytes,
     mssBytes,
@@ -190,12 +212,14 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
     }
   }, [cameraResetTick]);
 
-  const isBreached = shorAttackActive && !isQuantumSafe;
+  const effectiveShor = shorAttackActive || ceremonyPhase === 'QUANTUM_ATTACK';
+  const isBreached = effectiveShor && !isQuantumSafe;
   const isDusk = lightingMode === 'VAULT_DUSK';
+  const activePhaseSpec = getVaultCeremonyPhaseSpec(ceremonyPhase);
 
   const statusText = isBreached
     ? labels.statusBreach
-    : shorAttackActive && isQuantumSafe
+    : effectiveShor && isQuantumSafe
       ? labels.statusDeflected
       : isQuantumSafe
         ? labels.statusArmed
@@ -230,6 +254,14 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
           {statusText}
           {cutawayActive ? ' · CUTAWAY' : ''}
           {isDusk ? ' · DUSK' : ' · DAYLIGHT'}
+        </div>
+
+        <div
+          className={`stage-ceremony-telemetry accent-${activePhaseSpec.accent}`}
+          data-testid="ceremony-telemetry-badge"
+        >
+          <span className={`ceremony-dot ${activePhaseSpec.accent}`} aria-hidden="true" />
+          <span className="ceremony-telemetry-code">{activePhaseSpec.telemetryCode}</span>
         </div>
       </div>
 
@@ -278,7 +310,7 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
       </div>
 
       <div className="stage-hud-bottom-left">
-        <div className="stage-pill-group" role="group" aria-label="Zoom Controls">
+        <div className="stage-pill-group stage-zoom-cluster" role="group" aria-label="Zoom Controls">
           <button
             type="button"
             className="hud-btn icon-btn"
@@ -306,7 +338,67 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
             {labels.resetView}
           </button>
         </div>
-        <div className="stage-hint-chip">{labels.hudHint}</div>
+
+        <div
+          className="ceremony-director-bar"
+          role="group"
+          aria-label={labels.ceremonyTitle}
+          data-testid="vault-ceremony-bar"
+        >
+          <span className="ceremony-bar-kicker">
+            <span className={`ceremony-dot ${activePhaseSpec.accent}`} aria-hidden="true" />
+            <span>{labels.ceremonyTitle}</span>
+          </span>
+
+          <div className="ceremony-phase-list">
+            {VAULT_CEREMONY_PHASES.map((phase) => {
+              const isActive = phase.id === ceremonyPhase;
+              return (
+                <button
+                  key={phase.id}
+                  type="button"
+                  data-testid={`ceremony-phase-${phase.id}`}
+                  aria-pressed={isActive}
+                  title={phase.caption[lang]}
+                  className={`hud-btn ceremony-phase-btn accent-${phase.accent} ${
+                    isActive ? 'active' : ''
+                  }`}
+                  onClick={() => onSelectCeremonyPhase(phase.id)}
+                >
+                  <span className="ceremony-step-idx">0{phase.stepNumber}</span>
+                  <span>{phase.label[lang]}</span>
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              data-testid="ceremony-autocycle-btn"
+              aria-pressed={ceremonyAutoCycle}
+              className={`hud-btn ceremony-auto-btn ${ceremonyAutoCycle ? 'active-auto' : ''}`}
+              onClick={onToggleCeremonyAutoCycle}
+            >
+              <svg
+                className="ceremony-auto-icon"
+                viewBox="0 0 16 16"
+                width="11"
+                height="11"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M13 6.5A5.2 5.2 0 0 0 3.7 4.4" />
+                <path d="M3 2.5v2.6h2.6" />
+                <path d="M3 9.5a5.2 5.2 0 0 0 9.3 2.1" />
+                <path d="M13 13.5v-2.6h-2.6" />
+              </svg>
+              <span>{ceremonyAutoCycle ? labels.autoCycleOn : labels.autoCycleOff}</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <div

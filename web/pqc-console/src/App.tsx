@@ -1,5 +1,13 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { HERO_COPY, HERO_SUITES, computeHeroTelemetry } from './engines/heroSummary';
+import {
+  VaultActivityState,
+  VaultCeremonyPhaseId,
+  advanceVaultActivityState,
+  createVaultActivityState,
+  selectVaultCeremonyPhase,
+  toggleVaultAutoCycle
+} from './engines/vaultActivityDirector';
 import type { Lang } from './i18n/translations';
 import type { VaultLightingMode } from './graphics/proceduralPmrem';
 import type { VaultCameraPreset, VaultPickTargetId } from './graphics/vaultOrreryScene';
@@ -7,6 +15,7 @@ import type { DeepModuleId } from './components/WorkbenchDeepSuite';
 
 const VaultOrreryStage3D = lazy(() => import('./components/VaultOrreryStage3D'));
 const WorkbenchDeepSuite = lazy(() => import('./components/WorkbenchDeepSuite'));
+const ProjectDocsDrawer = lazy(() => import('./components/ProjectDocsDrawer'));
 
 const LOG_MIN_QUBITS = Math.log10(2_000);
 const LOG_MAX_QUBITS = Math.log10(20_000_000);
@@ -53,6 +62,10 @@ export const App: React.FC = () => {
   const [stagePaused, setStagePaused] = useState<boolean>(false);
   const [cameraResetTick, setCameraResetTick] = useState<number>(0);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
+  const [docsOpen, setDocsOpen] = useState<boolean>(false);
+  const [ceremonyState, setCeremonyState] = useState<VaultActivityState>(() =>
+    createVaultActivityState('HSM_KEYGEN', false)
+  );
 
   // Mosca HNDL risk parameters
   const [shelfLifeYears, setShelfLifeYears] = useState<number>(12);
@@ -66,6 +79,15 @@ export const App: React.FC = () => {
     const timer = window.setTimeout(() => setDeepMounted(true), 220);
     return () => window.clearTimeout(timer);
   }, []);
+
+  // Wave 18 Living Ceremony Auto-Cycle Timer (0 overhead when disabled or paused)
+  useEffect(() => {
+    if (!ceremonyState.autoCycle || stagePaused) return;
+    const id = window.setInterval(() => {
+      setCeremonyState((prev) => advanceVaultActivityState(prev, 0.25, false));
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [ceremonyState.autoCycle, stagePaused]);
 
   const heroStats = useMemo(
     () =>
@@ -99,6 +121,7 @@ export const App: React.FC = () => {
       setCertChainLength(2);
       setShorQubitCount(4_000_000);
       setShorAttackActive(false);
+      setCeremonyState((c) => selectVaultCeremonyPhase(c, 'HSM_KEYGEN'));
     } else if (preset === 'BREACH') {
       setSuiteId('TLS13_RSA2048_LEGACY');
       setMtuBytes(1500);
@@ -106,6 +129,7 @@ export const App: React.FC = () => {
       setCertChainLength(2);
       setShorQubitCount(20_000_000);
       setShorAttackActive(true);
+      setCeremonyState((c) => selectVaultCeremonyPhase(c, 'QUANTUM_ATTACK'));
     } else if (preset === 'CNSA') {
       setSuiteId('TLS13_MLKEM1024_MLDSA87');
       setMtuBytes(1500);
@@ -113,12 +137,14 @@ export const App: React.FC = () => {
       setCertChainLength(3);
       setShorQubitCount(20_000_000);
       setShorAttackActive(true);
+      setCeremonyState((c) => selectVaultCeremonyPhase(c, 'QUANTUM_ATTACK'));
     } else {
       setSuiteId('TLS13_X25519MLKEM768_MLDSA65');
       setMtuBytes(1420);
       setIsIpv6(true);
       setCertChainLength(2);
       setShorAttackActive(false);
+      setCeremonyState((c) => selectVaultCeremonyPhase(c, 'ML_DSA_SIGN'));
     }
   };
 
@@ -142,9 +168,28 @@ export const App: React.FC = () => {
       const next = !prev;
       if (next) {
         setCameraPreset((cam) => (cam === 'HSM_CUTAWAY' ? 'HERO' : cam));
+        setCeremonyState((c) => selectVaultCeremonyPhase(c, 'QUANTUM_ATTACK'));
+      } else {
+        setCeremonyState((c) =>
+          c.activePhase === 'QUANTUM_ATTACK' ? selectVaultCeremonyPhase(c, 'HSM_KEYGEN') : c
+        );
       }
       return next;
     });
+  }, []);
+
+  const handleSelectCeremonyPhase = useCallback((phaseId: VaultCeremonyPhaseId) => {
+    setCeremonyState((prev) => selectVaultCeremonyPhase(prev, phaseId));
+    if (phaseId === 'QUANTUM_ATTACK') {
+      setShorAttackActive(true);
+      setCameraPreset((cam) => (cam === 'HSM_CUTAWAY' ? 'HERO' : cam));
+    } else {
+      setShorAttackActive(false);
+    }
+  }, []);
+
+  const handleToggleCeremonyAutoCycle = useCallback(() => {
+    setCeremonyState((prev) => toggleVaultAutoCycle(prev));
   }, []);
 
   const handlePickTarget = useCallback((targetId: VaultPickTargetId) => {
@@ -205,6 +250,12 @@ export const App: React.FC = () => {
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (docsOpen) {
+        if (e.key === 'Escape') {
+          setDocsOpen(false);
+        }
+        return;
+      }
 
       if (e.key >= '1' && e.key <= '6') {
         const nextMod = MOD_ORDER[Number(e.key) - 1];
@@ -232,7 +283,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleToggleCutaway]);
+  }, [docsOpen, handleToggleCutaway]);
 
   const isBreached = shorAttackActive && !heroStats.suite.isQuantumSafe;
 
@@ -264,6 +315,32 @@ export const App: React.FC = () => {
                   : copy.statusExposed}
             </span>
             <div className="header-utility-cluster">
+              <button
+                type="button"
+                data-testid="project-docs-launcher"
+                onClick={() => setDocsOpen((open) => !open)}
+                aria-expanded={docsOpen}
+                aria-haspopup="dialog"
+                className={`btn sm docs-launcher-btn ${docsOpen ? 'active-toggle' : ''}`}
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 2.5h7.5L13 5v8.5H3z" />
+                  <path d="M10.5 2.5V5H13" />
+                  <path d="M5.5 8h5" />
+                  <path d="M5.5 10.5h3.5" />
+                </svg>
+                <span>{copy.docsLauncher}</span>
+              </button>
               <div className="lang-toggle" role="group" aria-label="Language selector">
                 <button
                   type="button"
@@ -300,6 +377,7 @@ export const App: React.FC = () => {
         <section className="hero-theater-grid" aria-label="3D Lattice HSM Vault Stage">
           <Suspense fallback={<StageSkeleton label="INITIALIZING GENEVA HSM ORRERY..." />}>
             <VaultOrreryStage3D
+              lang={lang}
               suiteId={heroStats.suite.suiteId}
               isQuantumSafe={heroStats.suite.isQuantumSafe}
               isHybrid={heroStats.suite.isHybrid}
@@ -311,6 +389,8 @@ export const App: React.FC = () => {
               encapsFlowActive={encapsFlowActive}
               lightingMode={lightingMode}
               cameraPreset={cameraPreset}
+              ceremonyPhase={ceremonyState.activePhase}
+              ceremonyAutoCycle={ceremonyState.autoCycle}
               paused={stagePaused}
               clientHelloBytes={heroStats.clientHelloBytes}
               mssBytes={heroStats.mssBytes}
@@ -329,7 +409,10 @@ export const App: React.FC = () => {
                 statusBreach: copy.statusBreach,
                 statusDeflected: copy.statusDeflected,
                 statusArmed: copy.statusArmed,
-                statusExposed: copy.statusExposed
+                statusExposed: copy.statusExposed,
+                ceremonyTitle: copy.ceremonyTitle,
+                autoCycleOn: copy.autoCycleOn,
+                autoCycleOff: copy.autoCycleOff
               }}
               onCameraPresetChange={handleCameraPresetChange}
               onLightingModeToggle={() =>
@@ -337,6 +420,8 @@ export const App: React.FC = () => {
               }
               onTogglePause={() => setStagePaused((p) => !p)}
               onPickTarget={handlePickTarget}
+              onSelectCeremonyPhase={handleSelectCeremonyPhase}
+              onToggleCeremonyAutoCycle={handleToggleCeremonyAutoCycle}
             />
           </Suspense>
 
@@ -635,6 +720,17 @@ export const App: React.FC = () => {
             </div>
           </div>
         </aside>
+      )}
+
+      {docsOpen && (
+        <Suspense fallback={null}>
+          <ProjectDocsDrawer
+            isOpen={docsOpen}
+            onClose={() => setDocsOpen(false)}
+            lang={lang}
+            hideLauncher
+          />
+        </Suspense>
       )}
     </div>
   );
