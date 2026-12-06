@@ -983,6 +983,7 @@ export function mountVaultOrreryScene(options: {
     canvas.style.cursor = 'grabbing';
   };
 
+  let lastHoverRaycastMs = 0;
   const onPointerMove = (e: PointerEvent) => {
     if (isDragging) {
       const dx = e.clientX - prevX;
@@ -995,6 +996,9 @@ export function mountVaultOrreryScene(options: {
       return;
     }
     if (pointerInsideCanvas) {
+      const _nowH = performance.now();
+      if (_nowH - lastHoverRaycastMs < 45) return;
+      lastHoverRaycastMs = _nowH;
       updateHoverRaycast(e.clientX, e.clientY);
     }
   };
@@ -1035,7 +1039,7 @@ export function mountVaultOrreryScene(options: {
   canvas.addEventListener('pointerenter', onPointerEnter);
   canvas.addEventListener('pointerleave', onPointerLeave);
   canvas.addEventListener('wheel', onWheel, { passive: false });
-  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('pointerup', onPointerUp);
 
   const reducedMotionQuery =
