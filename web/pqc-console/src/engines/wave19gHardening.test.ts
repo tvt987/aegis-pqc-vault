@@ -6,6 +6,7 @@ import {
   canEnableLazyPostProcessing,
   detectRenderTier
 } from '../graphics/studioStageRuntime';
+import { computeVaultColonnadeCutaway } from '../graphics/vaultOrreryScene';
 import {
   AudioContextLike,
   createPqcAudioFoley
@@ -337,5 +338,40 @@ describe('Wave 19G Zero-Lag Hardening, Guided Tour & Procedural Web Audio Foley'
     expect(foley.getState().enabled).toBe(false);
     expect(mock.closeSpy).toHaveBeenCalledTimes(1);
     expect(mock.oscCalls.stopped).toBeGreaterThanOrEqual(4);
+  });
+
+  it('guarantees zero colonnade wall or emitter occlusion across 360 deg orbit & top-down gimbal views', () => {
+    // Default HERO view keeps all 3 colonnade wings & overhead emitter visible
+    const hero = computeVaultColonnadeCutaway(6.95, 5.0, 8.65, false);
+    expect(hero).toEqual({
+      showWestWing: true,
+      showNorthWing: true,
+      showEastWing: true,
+      showOverheadEmitter: true
+    });
+
+    // Orbiting behind rear North colonnade (z = -10.5) hides all obstructing rear wings cleanly
+    const rear = computeVaultColonnadeCutaway(0, 4.8, -10.5, false);
+    expect(rear.showNorthWing).toBe(false);
+    expect(rear.showWestWing).toBe(false);
+    expect(rear.showEastWing).toBe(false);
+
+    // Orbiting to East flank hides East wing while keeping West backdrop solid
+    const eastFlank = computeVaultColonnadeCutaway(9.8, 4.5, -2.5, false);
+    expect(eastFlank.showEastWing).toBe(false);
+    expect(eastFlank.showWestWing).toBe(true);
+
+    // Orbiting to West flank hides West wing while keeping East backdrop solid
+    const westFlank = computeVaultColonnadeCutaway(-9.8, 4.5, -2.5, false);
+    expect(westFlank.showWestWing).toBe(false);
+    expect(westFlank.showEastWing).toBe(true);
+
+    // Top Gimbal overhead hides emitter when Shor is idle, keeps emitter when Shor beam is firing
+    const topIdle = computeVaultColonnadeCutaway(0.05, 10.6, 2.4, false);
+    expect(topIdle.showOverheadEmitter).toBe(false);
+    expect(topIdle.showNorthWing).toBe(true);
+
+    const topShor = computeVaultColonnadeCutaway(0.05, 10.6, 2.4, true);
+    expect(topShor.showOverheadEmitter).toBe(true);
   });
 });

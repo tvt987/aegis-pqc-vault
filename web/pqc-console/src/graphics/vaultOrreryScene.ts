@@ -89,6 +89,35 @@ const CAMERA_PRESETS: Record<VaultCameraPreset, CameraGoal> = {
   }
 };
 
+export interface VaultColonnadeCutaway {
+  readonly showWestWing: boolean;
+  readonly showNorthWing: boolean;
+  readonly showEastWing: boolean;
+  readonly showOverheadEmitter: boolean;
+}
+
+/**
+ * Sector-aware architectural one-way cutaway for the Geneva Alpine Vault colonnade:
+ * Hides whichever rear stone colonnade wing (West / North / East) sits behind the
+ * camera during 360° orbiting, and hides the overhead emitter ring on high top-down
+ * views when no Shor beam is firing — guaranteeing zero wall obstruction from any angle.
+ */
+export function computeVaultColonnadeCutaway(
+  camX: number,
+  camY: number,
+  camZ: number,
+  shorBeamActive = false
+): VaultColonnadeCutaway {
+  const westDot = camX * -0.82 + camZ * -0.57;
+  const eastDot = camX * 0.82 + camZ * -0.57;
+  return {
+    showWestWing: westDot < 3.6,
+    showNorthWing: camZ > -3.6,
+    showEastWing: eastDot < 3.6,
+    showOverheadEmitter: camY < 7.6 || shorBeamActive
+  };
+}
+
 export interface VaultOrreryController {
   syncStateToScene(next: VaultSceneState): void;
   nudgeZoom(deltaSteps: number): void;
@@ -141,8 +170,14 @@ export function mountVaultOrreryScene(options: {
       losRaycaster.set(camera.position, losDir);
       losRaycaster.near = 0.05;
       losRaycaster.far = Math.max(0.1, dist - 1.15);
-      const hits = losRaycaster.intersectObjects(heroOccluders, false);
+      const hits = losRaycaster.intersectObjects(heroOccluders, true);
       const opaqueHit = hits.some((h) => {
+        if (!h.object.visible) return false;
+        let p: THREE.Object3D | null = h.object.parent;
+        while (p) {
+          if (!p.visible) return false;
+          p = p.parent;
+        }
         const obj = h.object as THREE.Mesh;
         const m = Array.isArray(obj.material) ? obj.material[0] : obj.material;
         return !m || !m.transparent || m.opacity >= 0.5;
@@ -401,61 +436,75 @@ export function mountVaultOrreryScene(options: {
   innerBezel.position.y = 0.795;
   scene.add(innerBezel);
 
-  // Rear Swiss Alpine Vault Colonnade & Titanium Faraday Bulkheads (BACK ARC ONLY)
-  const colCount = 9;
+  // Rear Swiss Alpine Vault Colonnade & Titanium Faraday Bulkheads
+  // Split cleanly into 3 curved architectural wings (West / North / East) for 360° zero-occlusion cutaway!
   const colGeo = new THREE.CylinderGeometry(0.42, 0.48, 7.6, 20);
   normalizeWorldSpaceBoxUVs(colGeo, 1.8);
-  const colInstanced = new THREE.InstancedMesh(colGeo, vaultStoneMat, colCount);
-  colInstanced.castShadow = true;
-  colInstanced.receiveShadow = true;
-
-  const bulkheadCount = 8;
   const bulkheadGeo = new THREE.BoxGeometry(2.45, 5.9, 0.22);
   normalizeWorldSpaceBoxUVs(bulkheadGeo, 2.2);
-  const bulkheadInstanced = new THREE.InstancedMesh(bulkheadGeo, bulkheadStoneMat, bulkheadCount);
-  bulkheadInstanced.receiveShadow = true;
+
+  const westColonnadeGroup = new THREE.Group();
+  westColonnadeGroup.name = 'vault-colonnade-west';
+  const northColonnadeGroup = new THREE.Group();
+  northColonnadeGroup.name = 'vault-colonnade-north';
+  const eastColonnadeGroup = new THREE.Group();
+  eastColonnadeGroup.name = 'vault-colonnade-east';
+  scene.add(westColonnadeGroup, northColonnadeGroup, eastColonnadeGroup);
 
   const dummy = new THREE.Object3D();
   const arcRadius = 8.9;
   const arcStart = Math.PI * 0.96;
   const arcEnd = Math.PI * 2.04;
+  const arcSpan = arcEnd - arcStart;
+  const wingSplit1 = arcStart + arcSpan / 3;
+  const wingSplit2 = arcStart + (arcSpan * 2) / 3;
 
+  const wingForAngle = (angle: number): THREE.Group =>
+    angle < wingSplit1 ? westColonnadeGroup : angle <= wingSplit2 ? northColonnadeGroup : eastColonnadeGroup;
+
+  const colCount = 9;
   for (let i = 0; i < colCount; i += 1) {
     const t = i / (colCount - 1);
-    const angle = arcStart + t * (arcEnd - arcStart);
-    dummy.position.set(Math.cos(angle) * arcRadius, 3.8, Math.sin(angle) * arcRadius);
-    dummy.rotation.set(0, -angle, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    colInstanced.setMatrixAt(i, dummy.matrix);
+    const angle = arcStart + t * arcSpan;
+    const colMesh = new THREE.Mesh(colGeo, vaultStoneMat);
+    colMesh.position.set(Math.cos(angle) * arcRadius, 3.8, Math.sin(angle) * arcRadius);
+    colMesh.rotation.set(0, -angle, 0);
+    colMesh.castShadow = true;
+    colMesh.receiveShadow = true;
+    wingForAngle(angle).add(colMesh);
   }
-  colInstanced.instanceMatrix.needsUpdate = true;
-  scene.add(colInstanced);
 
+  const bulkheadCount = 8;
   for (let i = 0; i < bulkheadCount; i += 1) {
     const t = (i + 0.5) / bulkheadCount;
-    const angle = arcStart + t * (arcEnd - arcStart);
-    dummy.position.set(
+    const angle = arcStart + t * arcSpan;
+    const bhMesh = new THREE.Mesh(bulkheadGeo, bulkheadStoneMat);
+    bhMesh.position.set(
       Math.cos(angle) * (arcRadius + 0.35),
       3.45,
       Math.sin(angle) * (arcRadius + 0.35)
     );
-    dummy.rotation.set(0, -angle + Math.PI / 2, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    bulkheadInstanced.setMatrixAt(i, dummy.matrix);
+    bhMesh.rotation.set(0, -angle + Math.PI / 2, 0);
+    bhMesh.receiveShadow = true;
+    wingForAngle(angle).add(bhMesh);
   }
-  bulkheadInstanced.instanceMatrix.needsUpdate = true;
-  scene.add(bulkheadInstanced);
 
-  const corniceGeo = new THREE.TorusGeometry(arcRadius, 0.34, 14, 56, arcEnd - arcStart);
-  corniceGeo.rotateX(Math.PI / 2);
-  const corniceMesh = new THREE.Mesh(corniceGeo, vaultStoneMat);
-  corniceMesh.rotation.y = -arcStart;
-  corniceMesh.position.y = 7.45;
-  scene.add(corniceMesh);
+  const wingArcSpan = arcSpan / 3;
+  const wingCorniceSpecs: ReadonlyArray<readonly [THREE.Group, number]> = [
+    [westColonnadeGroup, arcStart],
+    [northColonnadeGroup, wingSplit1],
+    [eastColonnadeGroup, wingSplit2]
+  ];
+  for (const [wingGroup, startA] of wingCorniceSpecs) {
+    const segCorniceGeo = new THREE.TorusGeometry(arcRadius, 0.34, 14, 22, wingArcSpan + 0.02);
+    segCorniceGeo.rotateX(Math.PI / 2);
+    const segCorniceMesh = new THREE.Mesh(segCorniceGeo, vaultStoneMat);
+    segCorniceMesh.rotation.y = -startA;
+    segCorniceMesh.position.y = 7.45;
+    wingGroup.add(segCorniceMesh);
+  }
 
-  heroOccluders = [colInstanced, bulkheadInstanced, corniceMesh];
+  heroOccluders = [westColonnadeGroup, northColonnadeGroup, eastColonnadeGroup];
 
   // Overhead Precision Quantum Emitter Aperture Ring
   const emitterGroup = new THREE.Group();
@@ -825,13 +874,26 @@ export function mountVaultOrreryScene(options: {
   });
 
   let state: VaultSceneState = { ...options.initialState };
-  let orbitYawOffset = 0;
-  let orbitPitchOffset = 0;
-  let zoomScale = 1.0;
+  const initialGoal = CAMERA_PRESETS[state.cameraPreset];
+  const targetLookAt = initialGoal.lookAt.clone();
+  const targetSpherical = new THREE.Spherical().setFromVector3(
+    initialGoal.pos.clone().sub(initialGoal.lookAt)
+  );
+  const currentSpherical = targetSpherical.clone();
+  const currentCamPos = initialGoal.pos.clone();
+  const currentLookAt = initialGoal.lookAt.clone();
+  const panRightScratch = new THREE.Vector3();
+  const panUpScratch = new THREE.Vector3();
+  const panDeltaScratch = new THREE.Vector3();
+
   let isDragging = false;
+  let isPanning = false;
+  let userManipulating = false;
   let dragDistancePx = 0;
   let prevX = 0;
   let prevY = 0;
+  const activePointers = new Map<number, { x: number; y: number }>();
+  let lastPinchDist = 0;
 
   let fractureFactor = 0;
   let duskBlend = state.lightingMode === 'VAULT_DUSK' ? 1 : 0;
@@ -842,14 +904,41 @@ export function mountVaultOrreryScene(options: {
   let lastPointerNdcY = 0;
   let pointerInsideCanvas = false;
 
-  const currentCamPos = CAMERA_PRESETS[state.cameraPreset].pos.clone();
-  const currentLookAt = CAMERA_PRESETS[state.cameraPreset].lookAt.clone();
   let tourState: PqcGuidedTourState = createIdleGuidedTourState();
   let lastTourWallMs = 0;
+
+  const setSphericalFromPreset = (preset: VaultCameraPreset): void => {
+    const goal = CAMERA_PRESETS[preset];
+    targetLookAt.copy(goal.lookAt);
+    panDeltaScratch.copy(goal.pos).sub(goal.lookAt);
+    targetSpherical.setFromVector3(panDeltaScratch);
+    // Keep shortest horizontal arc from currentSpherical.theta
+    let dTheta = ((targetSpherical.theta - currentSpherical.theta + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (dTheta < -Math.PI) dTheta += Math.PI * 2;
+    targetSpherical.theta = currentSpherical.theta + dTheta;
+    userManipulating = false;
+  };
+
+  const syncSphericalFromCurrentCamera = (): void => {
+    targetLookAt.copy(currentLookAt);
+    panDeltaScratch.copy(currentCamPos).sub(currentLookAt);
+    targetSpherical.setFromVector3(panDeltaScratch);
+    currentSpherical.copy(targetSpherical);
+  };
+
+  const applyColonnadeCutaway = (cx: number, cy: number, cz: number, shorActive: boolean): void => {
+    const vis = computeVaultColonnadeCutaway(cx, cy, cz, shorActive);
+    westColonnadeGroup.visible = vis.showWestWing;
+    northColonnadeGroup.visible = vis.showNorthWing;
+    eastColonnadeGroup.visible = vis.showEastWing;
+    emitterGroup.visible = vis.showOverheadEmitter;
+  };
+  applyColonnadeCutaway(currentCamPos.x, currentCamPos.y, currentCamPos.z, state.shorAttackActive);
 
   const cancelTourInternal = (notify = true): void => {
     if (!tourState.active) return;
     tourState = cancelGuidedTour(tourState);
+    syncSphericalFromCurrentCamera();
     if (notify) {
       const stop = getGuidedTourStop(tourState.stopIndex);
       onTourStateChange?.(false, tourState.stopIndex, stop.id);
@@ -1023,16 +1112,60 @@ export function mountVaultOrreryScene(options: {
     }
   };
 
+  const applyZoomDelta = (deltaRadius: number) => {
+    if (tourState.active) {
+      cancelTourInternal(true);
+    }
+    userManipulating = true;
+    targetSpherical.radius = Math.max(2.6, Math.min(17.5, targetSpherical.radius + deltaRadius));
+  };
+
+  const onContextMenu = (e: MouseEvent) => {
+    e.preventDefault();
+  };
+
   const onPointerDown = (e: PointerEvent) => {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      isDragging = false;
+      isPanning = false;
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore if unsupported
+      }
+      return;
+    }
+    if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
     isDragging = true;
+    isPanning = e.button === 2 || e.button === 1 || e.shiftKey;
     dragDistancePx = 0;
     prevX = e.clientX;
     prevY = e.clientY;
     canvas.style.cursor = 'grabbing';
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if unsupported
+    }
   };
 
   let lastHoverRaycastMs = 0;
   const onPointerMove = (e: PointerEvent) => {
+    if (activePointers.has(e.pointerId)) {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (activePointers.size === 2) {
+      const pts = Array.from(activePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (lastPinchDist > 0) {
+        applyZoomDelta((lastPinchDist - dist) * 0.024);
+      }
+      lastPinchDist = dist;
+      return;
+    }
     if (isDragging) {
       const dx = e.clientX - prevX;
       const dy = e.clientY - prevY;
@@ -1042,8 +1175,23 @@ export function mountVaultOrreryScene(options: {
       if (dragDistancePx >= 4 && tourState.active) {
         cancelTourInternal(true);
       }
-      orbitYawOffset += dx * 0.0075;
-      orbitPitchOffset = Math.max(-0.48, Math.min(0.58, orbitPitchOffset + dy * 0.0055));
+      userManipulating = true;
+      if (isPanning) {
+        const panScale = targetSpherical.radius * 0.0014;
+        panRightScratch.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+        panUpScratch.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+        panDeltaScratch
+          .copy(panRightScratch)
+          .multiplyScalar(-dx * panScale)
+          .addScaledVector(panUpScratch, dy * panScale);
+        targetLookAt.x = Math.max(-4.2, Math.min(4.2, targetLookAt.x + panDeltaScratch.x));
+        targetLookAt.y = Math.max(0.8, Math.min(5.2, targetLookAt.y + panDeltaScratch.y));
+        targetLookAt.z = Math.max(-4.2, Math.min(4.2, targetLookAt.z + panDeltaScratch.z));
+      } else {
+        // Natural OrbitControls spherical feel: drag right -> orrery turns right (-theta), drag down -> overhead (-phi)
+        targetSpherical.theta -= dx * 0.0074;
+        targetSpherical.phi = Math.max(0.10, Math.min(1.48, targetSpherical.phi - dy * 0.0062));
+      }
       return;
     }
     if (pointerInsideCanvas) {
@@ -1055,10 +1203,23 @@ export function mountVaultOrreryScene(options: {
   };
 
   const onPointerUp = (e: PointerEvent) => {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) {
+      lastPinchDist = 0;
+    }
     if (!isDragging) return;
+    const wasPrimaryClick = !isPanning && dragDistancePx < 6;
     isDragging = false;
+    isPanning = false;
+    try {
+      if (canvas.hasPointerCapture(e.pointerId)) {
+        canvas.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore if unsupported
+    }
     canvas.style.cursor = activeHoverId ? 'pointer' : 'grab';
-    if (dragDistancePx < 6) {
+    if (wasPrimaryClick) {
       updateHoverRaycast(e.clientX, e.clientY);
       if (activeHoverId) {
         onPickTarget?.(activeHoverId);
@@ -1082,19 +1243,17 @@ export function mountVaultOrreryScene(options: {
       return;
     }
     e.preventDefault();
-    if (tourState.active) {
-      cancelTourInternal(true);
-    }
-    const step = e.deltaY > 0 ? 0.09 : -0.09;
-    zoomScale = Math.max(0.62, Math.min(1.55, zoomScale + step));
+    applyZoomDelta(e.deltaY * 0.006);
   };
 
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointerenter', onPointerEnter);
   canvas.addEventListener('pointerleave', onPointerLeave);
+  canvas.addEventListener('contextmenu', onContextMenu);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
 
   const reducedMotionQuery =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -1114,7 +1273,7 @@ export function mountVaultOrreryScene(options: {
     const t = simTime;
 
     const alpha = dampFactor(6.5, dt);
-    const camAlpha = dampFactor(5.8, dt);
+    const camAlpha = dampFactor(userManipulating ? 13.0 : 6.2, dt);
 
     const effectiveShorActive =
       state.shorAttackActive || state.ceremonyPhase === 'QUANTUM_ATTACK';
@@ -1140,20 +1299,26 @@ export function mountVaultOrreryScene(options: {
       camera.position.copy(currentCamPos);
       camera.lookAt(currentLookAt);
     } else {
-      const goal = CAMERA_PRESETS[state.cameraPreset];
-      scratch.vec3A.copy(goal.pos).sub(goal.lookAt).multiplyScalar(zoomScale);
-      const cosY = Math.cos(orbitYawOffset);
-      const sinY = Math.sin(orbitYawOffset);
-      const rx = scratch.vec3A.x * cosY - scratch.vec3A.z * sinY;
-      const rz = scratch.vec3A.x * sinY + scratch.vec3A.z * cosY;
-      const ry = Math.max(0.85, scratch.vec3A.y + orbitPitchOffset * 4.2);
-      scratch.vec3B.set(goal.lookAt.x + rx, goal.lookAt.y + ry, goal.lookAt.z + rz);
+      currentSpherical.theta += (targetSpherical.theta - currentSpherical.theta) * camAlpha;
+      currentSpherical.phi += (targetSpherical.phi - currentSpherical.phi) * camAlpha;
+      currentSpherical.radius += (targetSpherical.radius - currentSpherical.radius) * camAlpha;
+      currentLookAt.lerp(targetLookAt, camAlpha);
 
-      currentCamPos.lerp(scratch.vec3B, camAlpha);
-      currentLookAt.lerp(goal.lookAt, camAlpha);
+      scratch.vec3A.setFromSpherical(currentSpherical);
+      currentCamPos.copy(currentLookAt).add(scratch.vec3A);
+      if (currentCamPos.y < 0.75) {
+        currentCamPos.y = 0.75;
+      }
       camera.position.copy(currentCamPos);
       camera.lookAt(currentLookAt);
     }
+
+    applyColonnadeCutaway(
+      camera.position.x,
+      camera.position.y,
+      camera.position.z,
+      effectiveShorActive || shorBlend > 0.05
+    );
 
     domeMat.uniforms.uDuskFactor.value = duskBlend;
     domeMat.uniforms.uShorIntensity.value = shorBlend * (0.45 + qInt * 0.55);
@@ -1326,35 +1491,32 @@ export function mountVaultOrreryScene(options: {
     syncStateToScene(next: VaultSceneState): void {
       const prev = state;
       state = { ...next };
+      if (prev.cameraPreset !== next.cameraPreset) {
+        if (tourState.active) {
+          cancelTourInternal(false);
+        }
+        setSphericalFromPreset(next.cameraPreset);
+      }
       applyDiscreteSceneSync(prev, state);
     },
     nudgeZoom(deltaSteps: number): void {
-      if (tourState.active) {
-        cancelTourInternal(true);
-      }
-      zoomScale = Math.max(0.62, Math.min(1.55, zoomScale + deltaSteps * 0.12));
+      applyZoomDelta(deltaSteps * 1.15);
     },
     resetOrbit(): void {
       if (tourState.active) {
         cancelTourInternal(true);
       }
-      orbitYawOffset = 0;
-      orbitPitchOffset = 0;
-      zoomScale = 1.0;
+      setSphericalFromPreset(state.cameraPreset);
     },
     startTour(startStopIndex = 0): void {
-      orbitYawOffset = 0;
-      orbitPitchOffset = 0;
-      zoomScale = 1.0;
+      userManipulating = false;
       lastTourWallMs = performance.now();
       tourState = startGuidedTour(currentCamPos, currentLookAt, startStopIndex);
       const stop = getGuidedTourStop(tourState.stopIndex);
       onTourStateChange?.(true, tourState.stopIndex, stop.id);
     },
     jumpToTourStop(stopIndex: number): void {
-      orbitYawOffset = 0;
-      orbitPitchOffset = 0;
-      zoomScale = 1.0;
+      userManipulating = false;
       lastTourWallMs = performance.now();
       tourState = jumpToGuidedTourStop(tourState, stopIndex, currentCamPos, currentLookAt);
       const stop = getGuidedTourStop(tourState.stopIndex);
@@ -1368,9 +1530,11 @@ export function mountVaultOrreryScene(options: {
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointerenter', onPointerEnter);
       canvas.removeEventListener('pointerleave', onPointerLeave);
+      canvas.removeEventListener('contextmenu', onContextMenu);
       canvas.removeEventListener('wheel', onWheel);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       reducedMotionQuery?.removeEventListener?.('change', onMotionChange);
       runtime.dispose();
     }
