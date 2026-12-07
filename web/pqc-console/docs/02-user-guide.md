@@ -20,19 +20,19 @@ Khi mở ứng dụng, giao diện chia làm 3 tầng trực quan:
 ## 2. Điều Khiển Sân Khấu 3D & Góc Nhìn / 3D Stage Controls & Camera Presets
 
 ### Thao Tác Tương Tác Trực Tiếp (Direct 3D Interaction)
-- **Xoay quỹ đạo (Orbit)**: Nhấn giữ chuột trái và kéo trên khung 3D để quan sát toàn bộ lõi mạng lattice `q = 3329`, Chief Cryptographer Officer và trạm HSM-L4.
+- **Xoay quỹ đạo (Orbit)**: Nhấn giữ chuột trái và kéo trên khung 3D để quan sát toàn bộ lõi mạng lattice `q = 3329`, **Titanium HSM Key-Insertion Robotic Arm**, cặp **Optical Deflector Prism Turrets** và trạm HSM-L4.
 - **Phóng to / Thu nhỏ (Anti-Scroll-Trap Rule 12)**: Cuộn chuột thông thường sẽ cuộn trang web mượt mà không bị kẹt. Để phóng to/thu nhỏ khung 3D, giữ **`Ctrl / Meta / Alt + Cuộn chuột`** hoặc nhấn nút **`+` / `-`** ở góc dưới trái sân khấu.
 - **Chọn Trực Tiếp Vật Thể 3D (3D Raycast Picking)**: Di chuột lên các bộ phận trong cảnh 3D để hiện thẻ callout thông số động và nhấp chuột để kích hoạt hành động:
-  - **`ML-KEM Crystal` (Lõi tinh thể trung tâm)**: Chuyển đổi nhanh giữa `Hybrid X25519MLKEM768` (CAT 3) và `CNSA 2.0 ML-KEM-1024 + ML-DSA-87` (CAT 5).
+  - **`ML-KEM Crystal` / `Deflector Prisms` / `Key Capsules`**: Chuyển đổi nhanh giữa `Hybrid X25519MLKEM768` (CAT 3) và `CNSA 2.0 ML-KEM-1024 + ML-DSA-87` (CAT 5).
   - **`RSA-2048 Ring` / `Shor Probe`**: Kích hoạt kịch bản phá vỡ `TLS13_RSA2048_LEGACY` với `20M` physical qubits, hoặc nhấn lại để khôi phục phòng thủ `X25519MLKEM768`.
-  - **`Titanium Faraday HSM` / `HSM Console` / `Chief Cryptographer`**: Bật/tắt chế độ mặt cắt `HSM Cutaway` để quan sát bo mạch đồng `NTT q = 3329` bên trong.
+  - **`Titanium Faraday HSM` / `HSM Console` / `Titanium HSM Robotic Arm`**: Bật/tắt chế độ mặt cắt `HSM Cutaway` để quan sát bo mạch đồng `NTT q = 3329` bên trong.
   - **`Celestial Gimbal` (Vòng xoay thiên văn)**: Chuyển tuần tự qua 4 góc máy quay đặt sẵn.
 
 ### 4 Góc Máy Quay & Chế Độ Ánh Sáng (Top-Right Stage HUD)
 | Nút Điều Khiển / Control | Chức Năng / Behavior |
 | :--- | :--- |
-| **`Orrery Hero`** (`Toàn Cảnh`) | Góc nhìn 3/4 toàn cảnh thấy rõ lõi tinh thể MLWE, Chief Cryptographer, trạm HSM-L4 và đầu dò Shor. |
-| **`Lattice Macro`** (`Lõi Lattice`) | Cận cảnh lõi tinh thể `ML-KEM` khúc xạ Fresnel và các mặt phẳng giao thoa Module-LWE (`q = 3329`). |
+| **`Orrery Hero`** (`Toàn Cảnh`) | Góc nhìn 3/4 toàn cảnh thấy rõ lõi tinh thể MLWE, cánh tay robot HSM titan, trạm HSM-L4, cặp tháp lăng kính chặn Shor và đầu dò Shor. |
+| **`Lattice Macro`** (`Lõi Lattice`) | Cận cảnh lõi tinh thể `ML-KEM` khúc xạ Fresnel, các mặt phẳng giao thoa Module-LWE (`q = 3329`) và 4 khoang khóa quỹ đạo. |
 | **`HSM Cutaway`** (`Mặt Cắt HSM`) | Tự động mở lớp cắt `SectionCutawayGLSL` trên vỏ Faraday titan, soi thẳng vào bo mạch phần cứng NTT. |
 | **`Top Gimbal`** (`Góc Đỉnh`) | Nhìn từ trên cao xuống hệ vòng đồng tâm FIPS 203/204 và quỹ đạo các gói trao đổi khóa. |
 | **`Daylight` / `Vault Dusk`** | Đổi tức thì môi trường PMREM IBL giữa xưởng sáng đá vôi Geneva và chế độ hầm tối Alpine (phím tắt `D`). |
@@ -46,10 +46,10 @@ Khi mở ứng dụng, giao diện chia làm 3 tầng trực quan:
 
 | Pha / Phase | Mã Telemetry | Diễn Hoạt 3D & Ý Nghĩa Mật Mã / 3D Choreography & Cryptographic Meaning |
 | :--- | :--- | :--- |
-| **01. HSM Keygen** (`Khởi Tạo Khóa ML-KEM`) | `FIPS-203 // ML-KEM-1024 KEYGEN` | **Chief Cryptographer Officer** đưa tay trái nạp **Titanium Hardware Security Key** vào khe sáng trên trạm HSM-L4. Hai cung cong dẫn `24` hạt giống mạng lattice vàng-lam (`InstancedMesh`) chảy vào lõi vault orrery. |
-| **02. Quantum Attack** (`Chặn Tấn Công Shor`) | `SHOR-QFT // LATTICE SHIELD ACTIVE` | **Đầu dò Shor (Shor Probe)** lao vào vị trí công kích và phóng tia giải mã QFT đỏ crimson. Officer chuyển sang tư thế cảnh giới (`alert`). Với hồ sơ FIPS 203/204, **khiên lưới lục giác tổ ong 7 ô xanh ngọc** bung sáng và bắn ngược các tia lửa bảo vệ (`SHOR DEFLECTED`). Nếu đang chọn `RSA-2048` hoặc `X25519` thuần, vòng khóa cổ điển bị xuyên thủng (`SHOR CRQC BREACH`). |
-| **03. ML-DSA Sign** (`Ký Số Hậu Lượng Tử`) | `FIPS-204 // ML-DSA-87 VERIFY` | Officer nâng **Cyan ML-DSA Verification Holo-Slate** trên lòng bàn tay phải để kiểm tra mã băm chữ ký (`inspect`), trong khi 3 vòng tròn xác thực xanh lam cùng 12 chevron quay khóa quanh dấu niêm phong trung tâm. |
-| **04. Vault Sealed** (`Niêm Phong FIPS 203`) | `ZERO-BREACH // FIPS 203 SEALED` | Hai vòng khóa vàng đồng tâm FIPS 203/204 khóa thẳng hàng (`fipsRingLockAlign = 1.0`). Vầng hào quang xác nhận không rò rỉ vàng-ngọc (`Zero-Breach Confirmation Halo`) tỏa sáng phía trên cả lõi vault và trạm HSM. |
+| **01. HSM Keygen** (`Khởi Tạo Khóa ML-KEM`) | `FIPS-203 // ML-KEM-1024 KEYGEN` | **Titanium HSM Key-Insertion Robotic Arm** trượt mượt **lõi hạt giống mật mã bằng titan** vào khe sáng trên trạm HSM-L4. Hai cung cong dẫn `24` hạt giống mạng lattice cùng 6 vòng bao gói lam-vàng giãn nở chảy vào lõi vault orrery trong khi 4 **Orbiting ML-KEM Key Capsules** tuần tra quỹ đạo. |
+| **02. Quantum Attack** (`Chặn Tấn Công Shor`) | `SHOR-QFT // PRISM DEFLECTORS ACTIVE` | **Đầu dò Shor (Shor Probe)** lao vào vị trí công kích và phóng tia giải mã QFT đỏ crimson. Cánh tay robot khóa cứng chốt cartridge (`lockdown`), cặp **Dual Shor-Attack Optical Deflector Prism Turrets** trên vành hầm xoay góc bắn tia đối kháng xanh ngọc vào tâm khiên lưới lục giác tổ ong 7 ô (`SHOR DEFLECTED`). Nếu đang chọn `RSA-2048` hoặc `X25519` thuần, vòng khóa cổ điển bị xuyên thủng (`SHOR CRQC BREACH`). |
+| **03. ML-DSA Sign** (`Ký Số Hậu Lượng Tử`) | `FIPS-204 // ML-DSA-87 VERIFY` | Cánh tay robot nâng cổ tay kích hoạt **Optical Laser Hash-Audit Scanner** chiếu quạt tia xanh lam quét kiểm toán màn hình HSM (`scan`), trong khi 3 vòng xác thực `ML-DSA-87` và 4 khoang khóa quỹ đạo khóa đội hình kim cương đồng phẳng quanh lõi vault. |
+| **04. Vault Sealed** (`Niêm Phong FIPS 203`) | `ZERO-BREACH // FIPS 203/204 SEALED` | Hai vòng khóa vàng đồng tâm FIPS 203/204 khóa thẳng hàng (`fipsRingLockAlign = 1.0`), cặp tháp lăng kính quang học chốt **vòng niêm phong lục giác FIPS-204 ngọc lục bảo**, và vầng hào quang xác nhận không rò rỉ vàng-ngọc tỏa sáng phía trên lõi vault và trạm HSM. |
 
 ---
 

@@ -34,6 +34,35 @@ export interface LivingVaultActorsHandle {
   update(params: LivingVaultActorsUpdateParams): void;
 }
 
+interface DeflectorPrismTurretRig {
+  readonly root: THREE.Group;
+  readonly basePos: THREE.Vector3;
+  readonly yawPivot: THREE.Group;
+  readonly pitchPivot: THREE.Group;
+  readonly prismCore: THREE.Mesh;
+  readonly prismShell: THREE.Mesh;
+  readonly sealRingGroup: THREE.Group;
+  readonly sealHexMesh: THREE.Mesh;
+  readonly sealGoldMesh: THREE.Mesh;
+  readonly tipLocalOffset: THREE.Vector3;
+  readonly beamOuter: THREE.Mesh;
+  readonly beamInner: THREE.Mesh;
+  yawAngle: number;
+  pitchAngle: number;
+}
+
+interface OrbitingCapsuleRig {
+  readonly root: THREE.Group;
+  readonly baseAngle: number;
+  readonly orbitRadius: number;
+  readonly tiltAmp: number;
+  readonly tiltPhase: number;
+  readonly spinDir: number;
+  currentRadius: number;
+  currentY: number;
+  currentAngle: number;
+}
+
 function createHsmScreenTexture(registry: DisposableRegistry): THREE.Texture {
   const width = 512;
   const height = 320;
@@ -85,7 +114,7 @@ function createHsmScreenTexture(registry: DisposableRegistry): THREE.Texture {
 
     ctx.fillStyle = '#f8f4ea';
     ctx.font = 'bold 17px Consolas, monospace';
-    ctx.fillText('AEGIS HSM-L4 // QUANTUM VAULT', 16, 26);
+    ctx.fillText('AEGIS HSM-L4 // GENEVA AUTO-LOADER', 16, 26);
 
     ctx.fillStyle = '#34d399';
     ctx.font = 'bold 14px Consolas, monospace';
@@ -156,9 +185,9 @@ function createHsmScreenTexture(registry: DisposableRegistry): THREE.Texture {
     ctx.fillRect(26, 279, 12, 12);
     ctx.fillStyle = '#f8f4ea';
     ctx.font = 'bold 14px Consolas, monospace';
-    ctx.fillText('HSM KEY SLOT: TITANIUM TOKEN LOCKED', 48, 290);
+    ctx.fillText('HSM BAY: TITANIUM SEED CARTRIDGE LOCKED', 48, 290);
     ctx.fillStyle = '#f5c451';
-    ctx.fillText('ZERO-BREACH', 386, 290);
+    ctx.fillText('ZERO-BREACH', 392, 290);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -166,6 +195,10 @@ function createHsmScreenTexture(registry: DisposableRegistry): THREE.Texture {
   tex.anisotropy = 4;
   tex.needsUpdate = true;
   return registry.track(tex);
+}
+
+function shortestAngleDiff(from: number, to: number): number {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 
 export function createLivingVaultActors(
@@ -184,8 +217,12 @@ export function createLivingVaultActors(
   const tmpVecA = new THREE.Vector3();
   const tmpVecB = new THREE.Vector3();
   const tmpVecC = new THREE.Vector3();
+  const tmpVecD = new THREE.Vector3();
+  const tmpVecE = new THREE.Vector3();
   const tmpDir = new THREE.Vector3();
+  const tmpProbeDir = new THREE.Vector3();
   const tmpUp = new THREE.Vector3(0, 1, 0);
+  const tmpForward = new THREE.Vector3(0, 0, 1);
   const tmpQuatA = new THREE.Quaternion();
   const tmpQuatB = new THREE.Quaternion();
   const tmpEuler = new THREE.Euler();
@@ -194,573 +231,23 @@ export function createLivingVaultActors(
   const tmpColor = new THREE.Color();
 
   const colEmeraldBright = new THREE.Color('#059669');
+  const colEmeraldGlow = new THREE.Color('#34d399');
   const colCyan = new THREE.Color('#0891b2');
+  const colCyanBright = new THREE.Color('#22d3ee');
   const colGold = new THREE.Color('#d99b26');
+  const colGoldBright = new THREE.Color('#f5c451');
   const colCrimson = new THREE.Color('#dc2626');
   const colCrimsonDeep = new THREE.Color('#991b1b');
 
   // ---------------------------------------------------------------------------
-  // 1. CHIEF CRYPTOGRAPHER OFFICER (Expressive Sculpted 3D Architect + HSM Key)
-  // Placed cleanly on foreground-left flank outside plinth (r = 5.02 > 3.92)
-  // ---------------------------------------------------------------------------
-  const officerRoot = new THREE.Group();
-  officerRoot.position.set(-3.30, 0, 3.82);
-  officerRoot.rotation.y = 1.12; // Warm 3/4 front view toward HERO camera & HSM console
-  root.add(officerRoot);
-
-  // Grounding contact shadow + brushed-titanium security dais pad
-  const officerShadowGeo = new THREE.CircleGeometry(0.95, 32);
-  officerShadowGeo.rotateX(-Math.PI / 2);
-  const officerShadowMat = new THREE.MeshBasicMaterial({
-    map: contactShadowTex,
-    transparent: true,
-    opacity: 0.72,
-    depthWrite: false
-  });
-  const officerShadow = new THREE.Mesh(officerShadowGeo, officerShadowMat);
-  officerShadow.position.y = 0.008;
-  officerRoot.add(officerShadow);
-
-  const daisBase = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 0.055, 32), titaniumMat);
-  daisBase.position.y = 0.028;
-  daisBase.receiveShadow = true;
-  officerRoot.add(daisBase);
-
-  const daisRingGeo = new THREE.TorusGeometry(0.57, 0.014, 10, 36);
-  daisRingGeo.rotateX(Math.PI / 2);
-  const daisRing = new THREE.Mesh(daisRingGeo, goldMat);
-  daisRing.position.y = 0.056;
-  officerRoot.add(daisRing);
-
-  // Character materials (ZERO PointLights — crisp PBR + warm sculpted skin tone)
-  const skinMat = new THREE.MeshStandardMaterial({
-    color: '#e5b58f',
-    emissive: '#3a1f10',
-    emissiveIntensity: 0.08,
-    roughness: 0.58,
-    metalness: 0.02
-  });
-  const hairMat = new THREE.MeshStandardMaterial({
-    color: '#251b17',
-    roughness: 0.44,
-    metalness: 0.08
-  });
-  const blazerMat = new THREE.MeshStandardMaterial({
-    color: '#232c3a',
-    roughness: 0.62,
-    metalness: 0.08
-  });
-  const trouserMat = new THREE.MeshStandardMaterial({
-    color: '#1b222e',
-    roughness: 0.68,
-    metalness: 0.06
-  });
-  const shoeMat = new THREE.MeshStandardMaterial({
-    color: '#11161f',
-    roughness: 0.34,
-    metalness: 0.18
-  });
-  const shirtMat = new THREE.MeshStandardMaterial({
-    color: '#059669',
-    emissive: '#047857',
-    emissiveIntensity: 0.18,
-    roughness: 0.48,
-    metalness: 0.04
-  });
-  const tieMat = new THREE.MeshStandardMaterial({
-    color: '#142f57',
-    roughness: 0.45,
-    metalness: 0.12
-  });
-  const scleraMat = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
-    emissive: '#e2e8f0',
-    emissiveIntensity: 0.22,
-    roughness: 0.2,
-    metalness: 0.0
-  });
-  const irisMat = new THREE.MeshStandardMaterial({
-    color: '#1b3556',
-    roughness: 0.22,
-    metalness: 0.1
-  });
-  const pupilMat = new THREE.MeshBasicMaterial({ color: '#090d16' });
-  const catchlightMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-  const browMat = new THREE.MeshStandardMaterial({ color: '#271c17', roughness: 0.5 });
-  const lipMat = new THREE.MeshStandardMaterial({
-    color: '#c26961',
-    roughness: 0.45,
-    metalness: 0.02
-  });
-  const eyewearLensMat = new THREE.MeshBasicMaterial({
-    color: '#38bdf8',
-    transparent: true,
-    opacity: 0.17,
-    side: THREE.DoubleSide,
-    depthWrite: false
-  });
-  const badgeGlowMat = new THREE.MeshStandardMaterial({
-    color: '#10b981',
-    emissive: '#10b981',
-    emissiveIntensity: 0.95,
-    roughness: 0.2,
-    metalness: 0.2
-  });
-  const keyLedMat = new THREE.MeshStandardMaterial({
-    color: '#34d399',
-    emissive: '#10b981',
-    emissiveIntensity: 1.45,
-    roughness: 0.18,
-    metalness: 0.3
-  });
-  const holoSlateMat = new THREE.MeshBasicMaterial({
-    color: '#0e3454',
-    transparent: true,
-    opacity: 0.0,
-    side: THREE.DoubleSide,
-    depthWrite: false
-  });
-
-  const bodyRoot = new THREE.Group();
-  bodyRoot.position.y = 0.055; // Planted cleanly on top of dais pad
-  officerRoot.add(bodyRoot);
-
-  // Shoes & Legs (confident grounded stance)
-  for (const side of [-1, 1] as const) {
-    const legX = side * 0.115;
-    const footZ = side > 0 ? 0.035 : -0.02;
-
-    const shoeSole = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.055, 0.24), shoeMat);
-    shoeSole.position.set(legX, 0.03, footZ + 0.04);
-    shoeSole.castShadow = true;
-    bodyRoot.add(shoeSole);
-
-    const shoeToe = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), shoeMat);
-    shoeToe.scale.set(1.0, 0.62, 1.25);
-    shoeToe.position.set(legX, 0.04, footZ + 0.135);
-    bodyRoot.add(shoeToe);
-
-    const ankle = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.048, 0.07, 12), trouserMat);
-    ankle.position.set(legX, 0.095, footZ);
-    bodyRoot.add(ankle);
-
-    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.054, 0.42, 14), trouserMat);
-    shin.position.set(legX, 0.33, footZ * 0.65);
-    shin.castShadow = true;
-    bodyRoot.add(shin);
-
-    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), trouserMat);
-    knee.position.set(legX, 0.55, footZ * 0.4);
-    bodyRoot.add(knee);
-
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.070, 0.44, 14), trouserMat);
-    thigh.position.set(legX, 0.77, footZ * 0.15);
-    thigh.castShadow = true;
-    bodyRoot.add(thigh);
-  }
-
-  // Pelvis & Belt with Gold Buckle
-  const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.195, 0.16, 18), trouserMat);
-  pelvis.scale.set(1.06, 1.0, 0.72);
-  pelvis.position.set(0, 1.02, 0);
-  bodyRoot.add(pelvis);
-
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.192, 0.192, 0.045, 18), shoeMat);
-  belt.scale.set(1.06, 1.0, 0.74);
-  belt.position.set(0, 1.08, 0);
-  bodyRoot.add(belt);
-
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.048, 0.022), goldMat);
-  buckle.position.set(0, 1.08, 0.145);
-  bodyRoot.add(buckle);
-
-  // Upper Torso Group (for subtle breathing & posture lean)
-  const upperTorsoGroup = new THREE.Group();
-  upperTorsoGroup.position.set(0, 1.09, 0);
-  bodyRoot.add(upperTorsoGroup);
-
-  // Tailored Charcoal Security Blazer Body
-  const blazerCore = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.228, 0.182, 0.56, 20),
-    blazerMat
-  );
-  blazerCore.scale.set(1.08, 1.0, 0.66);
-  blazerCore.position.set(0, 0.28, 0);
-  blazerCore.castShadow = true;
-  blazerCore.userData.pickId = 'hsm-housing';
-  upperTorsoGroup.add(blazerCore);
-  pickables.push(blazerCore);
-
-  // Blazer lower hem/flare
-  const blazerHem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.190, 0.215, 0.16, 18),
-    blazerMat
-  );
-  blazerHem.scale.set(1.08, 1.0, 0.70);
-  blazerHem.position.set(0, -0.02, -0.008);
-  upperTorsoGroup.add(blazerHem);
-
-  // Structured shoulders
-  for (const side of [-1, 1] as const) {
-    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), blazerMat);
-    shoulderCap.scale.set(1.15, 0.85, 0.92);
-    shoulderCap.position.set(side * 0.24, 0.51, 0);
-    shoulderCap.castShadow = true;
-    upperTorsoGroup.add(shoulderCap);
-  }
-
-  // Emerald Collared Shirt V-insert on front (+Z)
-  const shirtFront = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.055, 0.34, 14), shirtMat);
-  shirtFront.scale.set(1.05, 1.0, 0.45);
-  shirtFront.position.set(0, 0.39, 0.122);
-  upperTorsoGroup.add(shirtFront);
-
-  // Emerald shirt collar wings
-  for (const side of [-1, 1] as const) {
-    const collarWing = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.068, 0.022), shirtMat);
-    collarWing.position.set(side * 0.058, 0.565, 0.088);
-    collarWing.rotation.set(0.22, -side * 0.42, -side * 0.26);
-    upperTorsoGroup.add(collarWing);
-  }
-
-  // Silk Tie + Gold Tie Clasp
-  const tieShaft = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.26, 0.018), tieMat);
-  tieShaft.position.set(0, 0.38, 0.150);
-  upperTorsoGroup.add(tieShaft);
-
-  const tieBar = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.012, 0.024), goldMat);
-  tieBar.position.set(0, 0.40, 0.155);
-  upperTorsoGroup.add(tieBar);
-
-  // Tailored Blazer Lapels framing the emerald shirt
-  for (const side of [-1, 1] as const) {
-    const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.32, 0.026), blazerMat);
-    lapel.position.set(side * 0.088, 0.39, 0.140);
-    lapel.rotation.set(0.04, -side * 0.24, side * 0.21);
-    upperTorsoGroup.add(lapel);
-  }
-
-  // Blazer front buttons
-  for (const by of [0.18, 0.08]) {
-    const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.014, 10), goldMat);
-    btn.rotation.x = Math.PI / 2;
-    btn.position.set(0, by, 0.145);
-    upperTorsoGroup.add(btn);
-  }
-
-  // Gold Key Emblem on Left Blazer Chest (+X side)
-  const emblemGroup = new THREE.Group();
-  emblemGroup.position.set(0.132, 0.42, 0.148);
-  emblemGroup.rotation.y = 0.22;
-  const keyBow = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 8, 16), goldMat);
-  keyBow.position.y = 0.022;
-  emblemGroup.add(keyBow);
-  const keyStem = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.046, 0.008), goldMat);
-  keyStem.position.y = -0.012;
-  emblemGroup.add(keyStem);
-  const keyToothA = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.007, 0.008), goldMat);
-  keyToothA.position.set(0.010, -0.020, 0);
-  emblemGroup.add(keyToothA);
-  const keyToothB = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.007, 0.008), goldMat);
-  keyToothB.position.set(0.008, -0.032, 0);
-  emblemGroup.add(keyToothB);
-  upperTorsoGroup.add(emblemGroup);
-
-  // Right Lapel Clearance Badge (-X side)
-  const badgePlate = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.038, 0.012), titaniumMat);
-  badgePlate.position.set(-0.135, 0.37, 0.145);
-  badgePlate.rotation.y = -0.22;
-  upperTorsoGroup.add(badgePlate);
-
-  const badgeLight = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.012, 0.015), badgeGlowMat);
-  badgeLight.position.set(-0.135, 0.378, 0.148);
-  badgeLight.rotation.y = -0.22;
-  upperTorsoGroup.add(badgeLight);
-
-  // Neck
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.14, 14), skinMat);
-  neck.position.set(0, 0.61, 0.006);
-  upperTorsoGroup.add(neck);
-
-  // ---------------------------------------------------------------------------
-  // EXPRESSIVE 3D HEAD (Back-Tilted Hair NEVER Covering Face + 3D Eyes & Eyewear)
-  // ---------------------------------------------------------------------------
-  const headPivot = new THREE.Group();
-  headPivot.position.set(0, 0.66, 0.01);
-  upperTorsoGroup.add(headPivot);
-
-  // Sculpted warm cranium & face (+Z is front face)
-  const faceMesh = new THREE.Mesh(new THREE.SphereGeometry(0.168, 24, 20), skinMat);
-  faceMesh.scale.set(0.94, 1.09, 0.96);
-  faceMesh.position.set(0, 0.19, 0);
-  faceMesh.castShadow = true;
-  headPivot.add(faceMesh);
-
-  // Subtle sculpted ears
-  for (const side of [-1, 1] as const) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), skinMat);
-    ear.scale.set(0.55, 1.15, 0.85);
-    ear.position.set(side * 0.156, 0.182, -0.014);
-    headPivot.add(ear);
-  }
-
-  // BACK-TILTED HAIR CAP (thetaLength = 0.46 * PI <= 0.5 * PI, rotation.x = -0.60, z = -0.044)
-  // Guarantees 100% open, bright, unobstructed forehead, brows, eyes, nose & smiling mouth!
-  const hairCrown = new THREE.Mesh(
-    new THREE.SphereGeometry(0.180, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.46),
-    hairMat
-  );
-  hairCrown.scale.set(0.99, 1.08, 1.04);
-  hairCrown.position.set(0, 0.228, -0.044);
-  hairCrown.rotation.x = -0.60;
-  hairCrown.castShadow = true;
-  headPivot.add(hairCrown);
-
-  // Sculpted upper-crown executive hairline contour strictly above forehead (y >= 0.30)
-  const hairTopBand = new THREE.Mesh(
-    new THREE.SphereGeometry(0.168, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.36),
-    hairMat
-  );
-  hairTopBand.scale.set(0.98, 0.72, 0.96);
-  hairTopBand.position.set(0, 0.252, -0.012);
-  hairTopBand.rotation.x = -0.45;
-  headPivot.add(hairTopBand);
-
-  // Swept-back rear hair volume & executive chignon (strictly behind z <= -0.08)
-  const hairBackVolume = new THREE.Mesh(new THREE.SphereGeometry(0.150, 18, 14), hairMat);
-  hairBackVolume.scale.set(1.06, 1.06, 0.76);
-  hairBackVolume.position.set(0, 0.172, -0.115);
-  headPivot.add(hairBackVolume);
-
-  const hairChignon = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), hairMat);
-  hairChignon.scale.set(1.05, 0.92, 0.85);
-  hairChignon.position.set(0, 0.140, -0.184);
-  headPivot.add(hairChignon);
-
-  // Subtle side-temple hair contour behind ears (z = -0.032, never touching forehead/face)
-  for (const side of [-1, 1] as const) {
-    const templeHair = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 10), hairMat);
-    templeHair.scale.set(0.55, 1.42, 0.96);
-    templeHair.position.set(side * 0.146, 0.222, -0.032);
-    headPivot.add(templeHair);
-  }
-
-  // 3D Expressive Eyes (White Sclera + Iris + Pupil + Bright White Catchlight)
-  const eyeGroups: THREE.Group[] = [];
-  for (const side of [-1, 1] as const) {
-    const eyeGroup = new THREE.Group();
-    eyeGroup.position.set(side * 0.057, 0.196, 0.140);
-    headPivot.add(eyeGroup);
-    eyeGroups.push(eyeGroup);
-
-    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 12), scleraMat);
-    sclera.scale.set(1.12, 0.92, 0.52);
-    eyeGroup.add(sclera);
-
-    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.0145, 12, 10), irisMat);
-    iris.scale.set(1.0, 1.0, 0.45);
-    iris.position.set(0, 0, 0.011);
-    eyeGroup.add(iris);
-
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.0082, 10, 8), pupilMat);
-    pupil.scale.set(1.0, 1.0, 0.42);
-    pupil.position.set(0, 0, 0.0155);
-    eyeGroup.add(pupil);
-
-    // Bright specular catchlight dot
-    const catchlight = new THREE.Mesh(new THREE.SphereGeometry(0.0046, 8, 8), catchlightMat);
-    catchlight.position.set(0.0052, 0.0052, 0.0185);
-    eyeGroup.add(catchlight);
-
-    // Sculpted arched eyebrow cleanly above each eye
-    const brow = new THREE.Mesh(
-      new THREE.TorusGeometry(0.030, 0.0052, 8, 12, Math.PI * 0.62),
-      browMat
-    );
-    brow.position.set(side * 0.057, 0.222, 0.145);
-    brow.rotation.z = Math.PI * 0.19 - side * 0.06;
-    headPivot.add(brow);
-  }
-
-  // Tactical Optical Eyewear (Slender gold-titanium half-rim frames + translucent HUD lenses)
-  const glassesGroup = new THREE.Group();
-  glassesGroup.position.set(0, 0.196, 0.167);
-  headPivot.add(glassesGroup);
-
-  const bridgeBar = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.005, 0.005), goldMat);
-  bridgeBar.position.set(0, 0.006, 0.002);
-  glassesGroup.add(bridgeBar);
-
-  for (const side of [-1, 1] as const) {
-    const cx = side * 0.059;
-    const lensW = 0.064;
-    const lensH = 0.042;
-    const rimT = 0.0048;
-
-    const topRim = new THREE.Mesh(new THREE.BoxGeometry(lensW, rimT, 0.006), goldMat);
-    topRim.position.set(cx, lensH * 0.5, 0);
-    glassesGroup.add(topRim);
-
-    const botRim = new THREE.Mesh(new THREE.BoxGeometry(lensW, rimT * 0.78, 0.005), titaniumMat);
-    botRim.position.set(cx, -lensH * 0.5, 0);
-    glassesGroup.add(botRim);
-
-    const outerRim = new THREE.Mesh(new THREE.BoxGeometry(rimT, lensH, 0.006), goldMat);
-    outerRim.position.set(cx + side * (lensW * 0.5), 0, 0);
-    glassesGroup.add(outerRim);
-
-    const innerRim = new THREE.Mesh(new THREE.BoxGeometry(rimT, lensH, 0.006), goldMat);
-    innerRim.position.set(cx - side * (lensW * 0.5), 0, 0);
-    glassesGroup.add(innerRim);
-
-    const lens = new THREE.Mesh(new THREE.PlaneGeometry(lensW - 0.004, lensH - 0.004), eyewearLensMat);
-    lens.position.set(cx, 0, -0.001);
-    glassesGroup.add(lens);
-
-    // Slender temple arm running cleanly back to the ear
-    const templeArm = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.0055, 0.185), goldMat);
-    templeArm.position.set(side * 0.125, 0.006, -0.092);
-    templeArm.rotation.y = side * 0.20;
-    glassesGroup.add(templeArm);
-  }
-
-  // Sculpted Nose
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), skinMat);
-  nose.scale.set(0.84, 1.35, 1.08);
-  nose.position.set(0, 0.165, 0.156);
-  headPivot.add(nose);
-
-  // Expressive Warm Smiling Mouth (curving cleanly UPWARD!)
-  const smile = new THREE.Mesh(
-    new THREE.TorusGeometry(0.031, 0.006, 8, 16, Math.PI * 0.74),
-    lipMat
-  );
-  smile.position.set(0, 0.134, 0.146);
-  smile.rotation.z = Math.PI + Math.PI * 0.13;
-  headPivot.add(smile);
-
-  // ---------------------------------------------------------------------------
-  // ARTICULATED ARMS + TITANIUM HARDWARE SECURITY KEY + HOLO SIGNATURE SLATE
-  // ---------------------------------------------------------------------------
-  // Left Arm (+X side, closest to HSM Terminal — inserts Titanium Hardware Security Key!)
-  const leftShoulderPivot = new THREE.Group();
-  leftShoulderPivot.position.set(0.255, 0.50, 0.01);
-  upperTorsoGroup.add(leftShoulderPivot);
-
-  const leftUpperArm = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.064, 0.056, 0.32, 12),
-    blazerMat
-  );
-  leftUpperArm.position.set(0, -0.155, 0);
-  leftUpperArm.castShadow = true;
-  leftShoulderPivot.add(leftUpperArm);
-
-  const leftElbowPivot = new THREE.Group();
-  leftElbowPivot.position.set(0, -0.31, 0);
-  leftShoulderPivot.add(leftElbowPivot);
-
-  const leftElbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), blazerMat);
-  leftElbowPivot.add(leftElbowJoint);
-
-  const leftForearm = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.054, 0.044, 0.28, 12),
-    blazerMat
-  );
-  leftForearm.position.set(0, -0.14, 0);
-  leftForearm.castShadow = true;
-  leftElbowPivot.add(leftForearm);
-
-  const leftCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.043, 0.045, 12), shirtMat);
-  leftCuff.position.set(0, -0.285, 0);
-  leftElbowPivot.add(leftCuff);
-
-  const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), skinMat);
-  leftHand.scale.set(0.85, 1.05, 1.15);
-  leftHand.position.set(0, -0.335, 0.012);
-  leftElbowPivot.add(leftHand);
-
-  // Glowing Titanium Hardware Security Key held in Left Hand (extending cleanly into HSM Key Port!)
-  const hsmKeyGroup = new THREE.Group();
-  hsmKeyGroup.position.set(0.02, -0.365, 0.055);
-  hsmKeyGroup.rotation.set(Math.PI * 0.62, 0.0, 0.14);
-  leftElbowPivot.add(hsmKeyGroup);
-
-  const keyBody = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.155, 0.028), titaniumMat);
-  hsmKeyGroup.add(keyBody);
-
-  const keyBlade = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.135, 0.015), goldMat);
-  keyBlade.position.set(0, 0.135, 0);
-  hsmKeyGroup.add(keyBlade);
-
-  const keyRingLed = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.008, 8, 16), keyLedMat);
-  keyRingLed.position.set(0, -0.015, 0.016);
-  hsmKeyGroup.add(keyRingLed);
-
-  const keyTipGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.028, 0), keyLedMat);
-  keyTipGlow.position.set(0, 0.205, 0);
-  hsmKeyGroup.add(keyTipGlow);
-
-  // Right Arm (-X side — monitors telemetry & raises ML-DSA Verification Holo-Slate)
-  const rightShoulderPivot = new THREE.Group();
-  rightShoulderPivot.position.set(-0.255, 0.50, 0.01);
-  upperTorsoGroup.add(rightShoulderPivot);
-
-  const rightUpperArm = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.064, 0.056, 0.32, 12),
-    blazerMat
-  );
-  rightUpperArm.position.set(0, -0.155, 0);
-  rightUpperArm.castShadow = true;
-  rightShoulderPivot.add(rightUpperArm);
-
-  const rightElbowPivot = new THREE.Group();
-  rightElbowPivot.position.set(0, -0.31, 0);
-  rightShoulderPivot.add(rightElbowPivot);
-
-  const rightElbowJoint = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), blazerMat);
-  rightElbowPivot.add(rightElbowJoint);
-
-  const rightForearm = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.054, 0.044, 0.28, 12),
-    blazerMat
-  );
-  rightForearm.position.set(0, -0.14, 0);
-  rightForearm.castShadow = true;
-  rightElbowPivot.add(rightForearm);
-
-  const rightCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.043, 0.045, 12), shirtMat);
-  rightCuff.position.set(0, -0.285, 0);
-  rightElbowPivot.add(rightCuff);
-
-  const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), skinMat);
-  rightHand.scale.set(0.85, 1.05, 1.15);
-  rightHand.position.set(0, -0.335, 0.012);
-  rightElbowPivot.add(rightHand);
-
-  // Floating Cyan ML-DSA Verification Holo-Slate hovering over right palm during Phase 3
-  const holoSlateGroup = new THREE.Group();
-  holoSlateGroup.position.set(0.02, -0.35, 0.14);
-  holoSlateGroup.rotation.set(-0.45, 0.25, 0);
-  rightElbowPivot.add(holoSlateGroup);
-
-  const holoSlatePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.21), holoSlateMat);
-  holoSlateGroup.add(holoSlatePlane);
-
-  const holoSlateFrameGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.33, 0.22, 0.008));
-  const holoSlateFrameMat = new THREE.LineBasicMaterial({
-    color: '#67e8f9',
-    transparent: true,
-    opacity: 0.0
-  });
-  holoSlateGroup.add(new THREE.LineSegments(holoSlateFrameGeo, holoSlateFrameMat));
-
-  // ---------------------------------------------------------------------------
-  // 2. ILLUMINATED ML-KEM-1024 / ML-DSA-87 HSM QUANTUM VAULT TERMINAL
-  // Placed right beside Chief Cryptographer at (-2.46, 0, 3.38), r = 4.18 > 3.92
+  // 1. ILLUMINATED ML-KEM-1024 / ML-DSA-87 FIPS-203 HSM TERMINAL
+  //    + PRIMARY NON-HUMAN ACTOR: ARTICULATED TITANIUM HSM KEY-INSERTION ROBOTIC ARM
+  //    Co-aligned in consoleRoot space so the arm seats cartridges with 0mm error!
   // ---------------------------------------------------------------------------
   const consoleRoot = new THREE.Group();
-  consoleRoot.position.set(-2.46, 0, 3.38);
-  consoleRoot.rotation.y = 0.80; // Crisp 3/4 view of illuminated screen for viewer & officer
+  consoleRoot.name = 'hsm-robotic-terminal-assembly';
+  consoleRoot.position.set(-2.36, 0, 3.32); // r = 4.07 > 3.92 outside limestone plinth
+  consoleRoot.rotation.y = 0.80; // Crisp 3/4 view of illuminated terminal & robotic loader
   root.add(consoleRoot);
 
   const consoleShadowGeo = new THREE.CircleGeometry(0.96, 32);
@@ -775,7 +262,7 @@ export function createLivingVaultActors(
   consoleShadow.position.y = 0.008;
   consoleRoot.add(consoleShadow);
 
-  // Heavy chamfered plinth foot & brass collar
+  // Heavy chamfered plinth foot & champagne-gold collar
   const consoleBaseFoot = new THREE.Mesh(
     new THREE.CylinderGeometry(0.50, 0.58, 0.14, 8),
     prussianMat
@@ -815,7 +302,10 @@ export function createLivingVaultActors(
     consoleRoot.add(rail);
   }
 
-  const frontStatusStrip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.042, 0.03), consoleAccentMat);
+  const frontStatusStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.042, 0.03),
+    consoleAccentMat
+  );
   frontStatusStrip.position.set(0, 0.90, 0.222);
   consoleRoot.add(frontStatusStrip);
 
@@ -844,29 +334,55 @@ export function createLivingVaultActors(
   keypad.rotation.x = 0.16;
   consoleRoot.add(keypad);
 
-  // Glowing Hardware Security Key Insertion Slot on Officer's Side (local -X wing)
+  // Illuminated Titanium HSM Cartridge Receiver Bay on console -X flank (aligned with Robotic Arm!)
   const keySlotGroup = new THREE.Group();
-  keySlotGroup.position.set(-0.34, 1.21, 0.22);
-  keySlotGroup.rotation.set(0.16, -0.35, 0);
+  keySlotGroup.position.set(-0.46, 1.22, 0.14);
   consoleRoot.add(keySlotGroup);
 
-  const keySlotBezel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.085, 0.18), goldMat);
+  const keySlotHood = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.165, 0.23), titaniumMat);
+  keySlotHood.position.set(0.06, 0, 0);
+  keySlotHood.castShadow = true;
+  keySlotGroup.add(keySlotHood);
+
+  const keySlotBezel = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.175, 0.245), goldMat);
+  keySlotBezel.position.set(-0.04, 0, 0);
   keySlotGroup.add(keySlotBezel);
+
+  const keySlotRecessMat = new THREE.MeshStandardMaterial({
+    color: '#071521',
+    emissive: '#047857',
+    emissiveIntensity: 0.85,
+    roughness: 0.3,
+    metalness: 0.5
+  });
+  const keySlotRecess = new THREE.Mesh(
+    new THREE.BoxGeometry(0.024, 0.105, 0.14),
+    keySlotRecessMat
+  );
+  keySlotRecess.position.set(-0.052, 0, 0);
+  keySlotGroup.add(keySlotRecess);
 
   const keySlotCollarMat = new THREE.MeshStandardMaterial({
     color: '#34d399',
     emissive: '#10b981',
-    emissiveIntensity: 1.5,
-    roughness: 0.2,
+    emissiveIntensity: 1.55,
+    roughness: 0.18,
     metalness: 0.3
   });
   const keySlotCollar = new THREE.Mesh(
-    new THREE.TorusGeometry(0.044, 0.010, 8, 20),
+    new THREE.TorusGeometry(0.068, 0.011, 10, 24),
     keySlotCollarMat
   );
-  keySlotCollar.position.set(-0.082, 0.005, 0.01);
+  keySlotCollar.position.set(-0.064, 0, 0);
   keySlotCollar.rotation.y = Math.PI / 2;
   keySlotGroup.add(keySlotCollar);
+
+  // Precision docking guide rails on receiver mouth
+  for (const sy of [-0.062, 0.062] as const) {
+    const guideRail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.016, 0.17), goldMat);
+    guideRail.position.set(-0.072, sy, 0);
+    keySlotGroup.add(guideRail);
+  }
 
   // High-Contrast Illuminated ML-KEM-1024 / ML-DSA-87 Display Hood + Screen
   const screenGroup = new THREE.Group();
@@ -943,13 +459,448 @@ export function createLivingVaultActors(
   consoleHaloInnerGeo.rotateX(Math.PI / 2);
   consoleHaloGroup.add(new THREE.Mesh(consoleHaloInnerGeo, consoleHaloEmeraldMat));
 
-  // Compute exact world position of HSM console holographic emitter for Ciphertext Key-Exchange Arcs
+  // ---------------------------------------------------------------------------
+  // 2. PRIMARY NON-HUMAN ACTOR: ARTICULATED TITANIUM HSM KEY-INSERTION ROBOTIC ARM
+  //    Swiss horological precision manipulator bolted at consoleRoot local (-1.08, 0, 0.14)
+  //    with exact 2-link analytical IK + 3-cartridge rotating seed magazine!
+  // ---------------------------------------------------------------------------
+  const armStationRoot = new THREE.Group();
+  armStationRoot.name = 'titanium-hsm-robotic-arm';
+  armStationRoot.position.set(-1.08, 0, 0.14);
+  consoleRoot.add(armStationRoot);
+
+  // Grounding contact shadow beneath robotic pedestal
+  const armShadowGeo = new THREE.CircleGeometry(0.92, 32);
+  armShadowGeo.rotateX(-Math.PI / 2);
+  const armShadowMat = new THREE.MeshBasicMaterial({
+    map: contactShadowTex,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false
+  });
+  const armShadow = new THREE.Mesh(armShadowGeo, armShadowMat);
+  armShadow.position.y = 0.008;
+  armStationRoot.add(armShadow);
+
+  // Illuminated servo conduit / seed core materials (ZERO PointLights!)
+  const armLedMat = new THREE.MeshStandardMaterial({
+    color: '#34d399',
+    emissive: '#10b981',
+    emissiveIntensity: 1.45,
+    roughness: 0.18,
+    metalness: 0.25
+  });
+
+  const cartridgeCrystalMat = new THREE.MeshStandardMaterial({
+    color: '#22d3ee',
+    emissive: '#10b981',
+    emissiveIntensity: 1.55,
+    roughness: 0.14,
+    metalness: 0.2
+  });
+
+  const opticalScanFanMat = new THREE.MeshBasicMaterial({
+    color: '#22d3ee',
+    transparent: true,
+    opacity: 0.0,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+
+  // Heavy chamfered octagonal vault base flange + gold trim + 8 anchor bolts
+  const armBaseFoot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45, 0.52, 0.13, 8),
+    prussianMat
+  );
+  armBaseFoot.position.y = 0.065;
+  armBaseFoot.castShadow = true;
+  armBaseFoot.receiveShadow = true;
+  armStationRoot.add(armBaseFoot);
+
+  const armBaseGoldBevel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.40, 0.44, 0.05, 8),
+    goldMat
+  );
+  armBaseGoldBevel.position.y = 0.155;
+  armStationRoot.add(armBaseGoldBevel);
+
+  const anchorBoltInst = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.022, 0.022, 0.045, 6),
+    goldMat,
+    8
+  );
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    tmpVecA.set(Math.cos(a) * 0.455, 0.135, Math.sin(a) * 0.455);
+    tmpQuatA.identity();
+    tmpScale.set(1, 1, 1);
+    tmpMat4.compose(tmpVecA, tmpQuatA, tmpScale);
+    anchorBoltInst.setMatrixAt(i, tmpMat4);
+  }
+  anchorBoltInst.instanceMatrix.needsUpdate = true;
+  armStationRoot.add(anchorBoltInst);
+
+  // Armored brushed-titanium pedestal column + Prussian buttress ribs
+  const armPedestalCol = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.34, 0.46, 16),
+    titaniumMat
+  );
+  armPedestalCol.position.y = 0.41;
+  armPedestalCol.castShadow = true;
+  armPedestalCol.receiveShadow = true;
+  armPedestalCol.userData.pickId = 'hsm-housing';
+  armStationRoot.add(armPedestalCol);
+  pickables.push(armPedestalCol);
+
+  const armPedestalLedGeo = new THREE.TorusGeometry(0.315, 0.015, 10, 32);
+  armPedestalLedGeo.rotateX(Math.PI / 2);
+  const armPedestalLed = new THREE.Mesh(armPedestalLedGeo, armLedMat);
+  armPedestalLed.position.y = 0.48;
+  armStationRoot.add(armPedestalLed);
+
+  for (const sz of [-0.27, 0.27] as const) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.42, 0.065), prussianMat);
+    rib.position.set(0, 0.39, sz);
+    armStationRoot.add(rib);
+  }
+
+  // Heavy armoured cable conduit linking robotic pedestal directly to HSM console foot
+  const conduitCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.32, 0.14, 0),
+    new THREE.Vector3(0.54, 0.09, 0.02),
+    new THREE.Vector3(0.74, 0.11, 0)
+  ]);
+  const baseConduit = new THREE.Mesh(
+    new THREE.TubeGeometry(conduitCurve, 14, 0.036, 8, false),
+    prussianMat
+  );
+  armStationRoot.add(baseConduit);
+
+  const baseConduitGoldRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.044, 0.01, 8, 16),
+    goldMat
+  );
+  baseConduitGoldRing.rotation.y = Math.PI / 2;
+  baseConduitGoldRing.position.set(0.54, 0.09, 0.02);
+  armStationRoot.add(baseConduitGoldRing);
+
+  // 3-Cartridge Rotating Horological Titanium Seed Carousel on pedestal flank
+  const carouselMount = new THREE.Group();
+  carouselMount.position.set(-0.34, 0.56, 0.24);
+  armStationRoot.add(carouselMount);
+
+  const carouselBracket = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.045, 0.14), goldMat);
+  carouselBracket.position.set(0.14, -0.02, -0.08);
+  carouselBracket.rotation.y = -0.45;
+  carouselMount.add(carouselBracket);
+
+  const seedCarouselPivot = new THREE.Group();
+  carouselMount.add(seedCarouselPivot);
+
+  const carouselDeck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.19, 0.21, 0.04, 18),
+    prussianMat
+  );
+  seedCarouselPivot.add(carouselDeck);
+
+  const carouselGoldRimGeo = new THREE.TorusGeometry(0.20, 0.012, 8, 24);
+  carouselGoldRimGeo.rotateX(Math.PI / 2);
+  const carouselGoldRim = new THREE.Mesh(carouselGoldRimGeo, goldMat);
+  carouselGoldRim.position.y = 0.02;
+  seedCarouselPivot.add(carouselGoldRim);
+
+  const carouselPin = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.046, 0.22, 12), goldMat);
+  carouselPin.position.y = 0.11;
+  seedCarouselPivot.add(carouselPin);
+
+  // Shared spare cartridge geometries
+  const spareBodyGeo = new THREE.BoxGeometry(0.048, 0.155, 0.048);
+  const spareCapGeo = new THREE.BoxGeometry(0.056, 0.026, 0.056);
+  const spareCoreGeo = new THREE.OctahedronGeometry(0.026, 0);
+  for (let i = 0; i < 3; i += 1) {
+    const a = (i / 3) * Math.PI * 2;
+    const cx = Math.cos(a) * 0.12;
+    const cz = Math.sin(a) * 0.12;
+    const spareGroup = new THREE.Group();
+    spareGroup.position.set(cx, 0.10, cz);
+    spareGroup.rotation.y = -a;
+    seedCarouselPivot.add(spareGroup);
+
+    const body = new THREE.Mesh(spareBodyGeo, titaniumMat);
+    spareGroup.add(body);
+
+    const topCap = new THREE.Mesh(spareCapGeo, goldMat);
+    topCap.position.y = 0.082;
+    spareGroup.add(topCap);
+
+    const core = new THREE.Mesh(spareCoreGeo, cartridgeCrystalMat);
+    core.position.set(0.022, 0.01, 0);
+    spareGroup.add(core);
+  }
+
+  // Rotating Azimuth Turret Drum (y = 0.65)
+  const armTurretPivot = new THREE.Group();
+  armTurretPivot.position.set(0, 0.65, 0);
+  armStationRoot.add(armTurretPivot);
+
+  const turretDrum = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.23, 0.26, 0.17, 20),
+    prussianMat
+  );
+  turretDrum.position.y = 0.085;
+  armTurretPivot.add(turretDrum);
+
+  const turretBearingGeo = new THREE.TorusGeometry(0.25, 0.018, 10, 32);
+  turretBearingGeo.rotateX(Math.PI / 2);
+  const turretBearing = new THREE.Mesh(turretBearingGeo, goldMat);
+  turretBearing.position.y = 0.015;
+  armTurretPivot.add(turretBearing);
+
+  // Twin brushed-titanium clevis stanchions supporting the shoulder axle (y = 0.24)
+  for (const sz of [-0.125, 0.125] as const) {
+    const clevis = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.055), titaniumMat);
+    clevis.position.set(0, 0.20, sz);
+    armTurretPivot.add(clevis);
+  }
+
+  // Exact 2-link analytical IK segment lengths (matching slot mouth at local (-0.46, 1.22, 0.14))
+  const ARM_L1 = 0.72;
+  const ARM_L2 = 0.76;
+  const ARM_SHOULDER_Y = 0.89; // 0.65 + 0.24
+
+  // Shoulder Joint Pivot (local +Y = boom axis)
+  const shoulderPivot = new THREE.Group();
+  shoulderPivot.position.set(0, 0.24, 0);
+  armTurretPivot.add(shoulderPivot);
+
+  const shoulderDrumGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.29, 24);
+  shoulderDrumGeo.rotateX(Math.PI / 2);
+  const shoulderDrum = new THREE.Mesh(shoulderDrumGeo, titaniumMat);
+  shoulderDrum.castShadow = true;
+  shoulderDrum.userData.pickId = 'hsm-housing';
+  shoulderPivot.add(shoulderDrum);
+  pickables.push(shoulderDrum);
+
+  for (const sz of [-0.15, 0.15] as const) {
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.022, 18), goldMat);
+    cap.rotation.x = Math.PI / 2;
+    cap.position.z = sz;
+    shoulderPivot.add(cap);
+
+    const ledRing = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.011, 8, 20), armLedMat);
+    ledRing.position.z = sz + (sz > 0 ? 0.013 : -0.013);
+    shoulderPivot.add(ledRing);
+  }
+
+  // Lower Twin-Spar Horological Titanium Boom (length ARM_L1 = 0.72)
+  for (const sz of [-0.088, 0.088] as const) {
+    const spar = new THREE.Mesh(new THREE.BoxGeometry(0.092, ARM_L1, 0.042), titaniumMat);
+    spar.position.set(0, ARM_L1 * 0.5, sz);
+    spar.castShadow = true;
+    spar.userData.pickId = 'hsm-housing';
+    shoulderPivot.add(spar);
+    pickables.push(spar);
+  }
+
+  // 3 Champagne-gold horological cross-brace ribs + twin hydraulic damper rods
+  for (const ribY of [0.18, 0.37, 0.56]) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.044, 0.185), goldMat);
+    rib.position.set(0, ribY, 0);
+    shoulderPivot.add(rib);
+  }
+  for (const sz of [-0.052, 0.052] as const) {
+    const damper = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.54, 10), goldMat);
+    damper.position.set(-0.072, 0.34, sz);
+    shoulderPivot.add(damper);
+  }
+
+  // Central illuminated fiber-optic conduit running up lower boom
+  const lowerConduit = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.019, 0.019, ARM_L1 - 0.10, 10),
+    armLedMat
+  );
+  lowerConduit.position.set(0.032, ARM_L1 * 0.5, 0);
+  shoulderPivot.add(lowerConduit);
+
+  // Elbow Joint Pivot at (0, ARM_L1, 0)
+  const elbowPivot = new THREE.Group();
+  elbowPivot.position.set(0, ARM_L1, 0);
+  shoulderPivot.add(elbowPivot);
+
+  const elbowDrumGeo = new THREE.CylinderGeometry(0.115, 0.115, 0.25, 24);
+  elbowDrumGeo.rotateX(Math.PI / 2);
+  const elbowDrum = new THREE.Mesh(elbowDrumGeo, prussianMat);
+  elbowPivot.add(elbowDrum);
+
+  for (const sz of [-0.13, 0.13] as const) {
+    const eCap = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.02, 18), goldMat);
+    eCap.rotation.x = Math.PI / 2;
+    eCap.position.z = sz;
+    elbowPivot.add(eCap);
+
+    const eLed = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.010, 8, 20), armLedMat);
+    eLed.position.z = sz + (sz > 0 ? 0.012 : -0.012);
+    elbowPivot.add(eLed);
+  }
+
+  // Machined brushed-titanium rear counterweight fin on elbow
+  const elbowCounterweight = new THREE.Mesh(
+    new THREE.BoxGeometry(0.145, 0.18, 0.115),
+    titaniumMat
+  );
+  elbowCounterweight.position.set(-0.055, -0.095, 0);
+  elbowPivot.add(elbowCounterweight);
+
+  // Upper Forearm Gantry (length ARM_L2 = 0.76)
+  const forearmSpine = new THREE.Mesh(
+    new THREE.BoxGeometry(0.072, ARM_L2 - 0.04, 0.088),
+    prussianMat
+  );
+  forearmSpine.position.set(0, ARM_L2 * 0.5, 0);
+  forearmSpine.castShadow = true;
+  forearmSpine.userData.pickId = 'hsm-housing';
+  elbowPivot.add(forearmSpine);
+  pickables.push(forearmSpine);
+
+  for (const sx of [-0.044, 0.044] as const) {
+    for (const sz of [-0.052, 0.052] as const) {
+      const guideRod = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.012, 0.012, ARM_L2 - 0.04, 8),
+        sx > 0 ? goldMat : titaniumMat
+      );
+      guideRod.position.set(sx, ARM_L2 * 0.5, sz);
+      elbowPivot.add(guideRod);
+    }
+  }
+
+  const forearmCollar = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.055, 0.128), goldMat);
+  forearmCollar.position.set(0, ARM_L2 * 0.48, 0);
+  elbowPivot.add(forearmCollar);
+
+  const upperConduit = new THREE.Mesh(
+    new THREE.BoxGeometry(0.018, ARM_L2 - 0.12, 0.024),
+    armLedMat
+  );
+  upperConduit.position.set(0.046, ARM_L2 * 0.5, 0);
+  elbowPivot.add(upperConduit);
+
+  // Wrist Gimbal + Dual-Jaw Precision Titanium Gripper + Gleaming Titanium Seed Cartridge
+  // Counter-rotated so wrist local +X points straight horizontally into HSM receiver bay!
+  const wristPivot = new THREE.Group();
+  wristPivot.position.set(0, ARM_L2, 0);
+  elbowPivot.add(wristPivot);
+
+  const wristHousing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.068, 0.078, 0.13, 16),
+    titaniumMat
+  );
+  wristHousing.rotation.z = Math.PI / 2;
+  wristHousing.position.set(0.01, 0, 0);
+  wristPivot.add(wristHousing);
+
+  const wristGoldCollar = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.013, 8, 20), goldMat);
+  wristGoldCollar.rotation.y = Math.PI / 2;
+  wristGoldCollar.position.set(0.055, 0, 0);
+  wristPivot.add(wristGoldCollar);
+
+  const wristLedRing = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.009, 8, 20), armLedMat);
+  wristLedRing.rotation.y = Math.PI / 2;
+  wristLedRing.position.set(0.072, 0, 0);
+  wristPivot.add(wristLedRing);
+
+  // Dual-Jaw Precision Titanium Gripper Clamps (upper & lower fingers clamping the seed cartridge)
+  const upperJawPivot = new THREE.Group();
+  upperJawPivot.position.set(0.075, 0.044, 0);
+  wristPivot.add(upperJawPivot);
+
+  const lowerJawPivot = new THREE.Group();
+  lowerJawPivot.position.set(0.075, -0.044, 0);
+  wristPivot.add(lowerJawPivot);
+
+  const jawFingerGeo = new THREE.BoxGeometry(0.115, 0.020, 0.076);
+  const jawPadGeo = new THREE.BoxGeometry(0.048, 0.012, 0.082);
+
+  const upperFinger = new THREE.Mesh(jawFingerGeo, titaniumMat);
+  upperFinger.position.set(0.056, 0, 0);
+  upperJawPivot.add(upperFinger);
+  const upperPad = new THREE.Mesh(jawPadGeo, goldMat);
+  upperPad.position.set(0.086, -0.012, 0);
+  upperJawPivot.add(upperPad);
+
+  const lowerFinger = new THREE.Mesh(jawFingerGeo, titaniumMat);
+  lowerFinger.position.set(0.056, 0, 0);
+  lowerJawPivot.add(lowerFinger);
+  const lowerPad = new THREE.Mesh(jawPadGeo, goldMat);
+  lowerPad.position.set(0.086, 0.012, 0);
+  lowerJawPivot.add(lowerPad);
+
+  // Gleaming Titanium Cryptographic Seed Cartridge gripped cleanly between jaws
+  const seedCartridgeGroup = new THREE.Group();
+  seedCartridgeGroup.position.set(0.165, 0, 0);
+  wristPivot.add(seedCartridgeGroup);
+
+  const cartShell = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.064, 0.086), titaniumMat);
+  seedCartridgeGroup.add(cartShell);
+
+  const cartGoldCollar = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.074, 0.098), goldMat);
+  cartGoldCollar.position.set(-0.068, 0, 0);
+  seedCartridgeGroup.add(cartGoldCollar);
+
+  const cartContactBlade = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.042, 0.056), goldMat);
+  cartContactBlade.position.set(0.125, 0, 0);
+  seedCartridgeGroup.add(cartContactBlade);
+
+  const cartSeedCrystal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.034, 0),
+    cartridgeCrystalMat
+  );
+  cartSeedCrystal.scale.set(1.65, 0.85, 1.05);
+  cartSeedCrystal.position.set(0.012, 0, 0.044);
+  seedCartridgeGroup.add(cartSeedCrystal);
+
+  const cartSeedCrystalBack = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.034, 0),
+    cartridgeCrystalMat
+  );
+  cartSeedCrystalBack.scale.set(1.65, 0.85, 1.05);
+  cartSeedCrystalBack.position.set(0.012, 0, -0.044);
+  seedCartridgeGroup.add(cartSeedCrystalBack);
+
+  const cartTipPrism = new THREE.Mesh(new THREE.OctahedronGeometry(0.026, 0), cartridgeCrystalMat);
+  cartTipPrism.position.set(0.172, 0, 0);
+  seedCartridgeGroup.add(cartTipPrism);
+
+  // Integrated Optical Laser Hash-Audit Scanner Head atop wrist (active during Phase 3 ML_DSA_SIGN)
+  const opticalScannerGroup = new THREE.Group();
+  opticalScannerGroup.position.set(0.06, 0.085, 0);
+  wristPivot.add(opticalScannerGroup);
+
+  const scannerPod = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.038, 0.062), prussianMat);
+  opticalScannerGroup.add(scannerPod);
+
+  const scannerLens = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.016, 0.022, 12),
+    cartridgeCrystalMat
+  );
+  scannerLens.rotation.z = Math.PI / 2;
+  scannerLens.position.set(0.042, 0, 0);
+  opticalScannerGroup.add(scannerLens);
+
+  const scanFanGeo = new THREE.ConeGeometry(0.24, 0.56, 4, 1, true);
+  scanFanGeo.rotateZ(Math.PI / 2);
+  const opticalScanFan = new THREE.Mesh(scanFanGeo, opticalScanFanMat);
+  opticalScanFan.scale.set(1, 0.65, 0.18);
+  opticalScanFan.position.set(0.32, 0, 0);
+  opticalScannerGroup.add(opticalScanFan);
+
+  // Compute exact world position of HSM console holographic emitter for Key-Encapsulation Arcs
   consoleRoot.updateMatrixWorld(true);
   const emitterWorldPos = new THREE.Vector3();
   consoleEmitterCore.getWorldPosition(emitterWorldPos);
 
   // ---------------------------------------------------------------------------
-  // 3. ENCRYPTED CIPHERTEXT KEY-EXCHANGE ARCS (HSM Console <-> Quantum Vault Core)
+  // 3. ENCRYPTED CIPHERTEXT KEY-EXCHANGE ARCS + PULSING CYAN-GOLD ENCAPSULATION RINGS
+  //    Streams directly from HSM Console Emitter into the ML-KEM Lattice Orrery!
   // ---------------------------------------------------------------------------
   const keyArcsGroup = new THREE.Group();
   root.add(keyArcsGroup);
@@ -990,6 +941,24 @@ export function createLivingVaultActors(
     new THREE.Mesh(new THREE.TubeGeometry(keyArcCurves[1], 40, 0.024, 8, false), keyArcTubeMatB)
   );
 
+  // 6 Travelling Expanding Cyan-Gold Key-Encapsulation Pulse Rings along primary HSM->Orrery curve!
+  const pulseRingGeo = new THREE.TorusGeometry(0.19, 0.018, 8, 28);
+  const pulseRingCount = 6;
+  const pulseRingMeshes: THREE.Mesh[] = [];
+  const pulseRingMats: THREE.MeshBasicMaterial[] = [];
+  for (let i = 0; i < pulseRingCount; i += 1) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: i % 2 === 0 ? '#22d3ee' : '#f5c451',
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false
+    });
+    const ringMesh = new THREE.Mesh(pulseRingGeo, mat);
+    keyArcsGroup.add(ringMesh);
+    pulseRingMeshes.push(ringMesh);
+    pulseRingMats.push(mat);
+  }
+
   const keyPacketCount = 24;
   const keyPacketMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
@@ -1012,7 +981,255 @@ export function createLivingVaultActors(
   keyArcsGroup.add(keyPacketInst);
 
   // ---------------------------------------------------------------------------
-  // 4. UNFOLDING HEXAGONAL EMERALD LATTICE SHIELD DOME + FIPS 203/204 LOCK RINGS
+  // 4. SECONDARY NON-HUMAN ACTOR A: DUAL SHOR-ATTACK OPTICAL DEFLECTOR PRISM TURRETS
+  //    Mounted cleanly on the Geneva limestone plinth middle terrace (r = 3.28, y = 0.52)
+  //    Swivels to counter Shor-QFT attacks in Phase 02 & snaps emerald FIPS-204 seals in Phase 04!
+  // ---------------------------------------------------------------------------
+  const prismCoreMat = new THREE.MeshStandardMaterial({
+    color: '#10b981',
+    emissive: '#34d399',
+    emissiveIntensity: 1.35,
+    roughness: 0.14,
+    metalness: 0.25
+  });
+  const prismShellMat = new THREE.MeshBasicMaterial({
+    color: '#67e8f9',
+    transparent: true,
+    opacity: 0.36,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const prismAccentMat = new THREE.MeshStandardMaterial({
+    color: '#34d399',
+    emissive: '#10b981',
+    emissiveIntensity: 1.25,
+    roughness: 0.2,
+    metalness: 0.3
+  });
+  const prismBeamOuterMat = new THREE.MeshBasicMaterial({
+    color: '#10b981',
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false
+  });
+  const prismBeamInnerMat = new THREE.MeshBasicMaterial({
+    color: '#a7f3d0',
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false
+  });
+  const prismSealMat = new THREE.MeshBasicMaterial({
+    color: '#10b981',
+    transparent: true,
+    opacity: 0.0,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const prismSealGoldMat = new THREE.MeshBasicMaterial({
+    color: '#f5c451',
+    transparent: true,
+    opacity: 0.0,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+
+  // Shared geometries across both turrets
+  const turretBaseGeo = new THREE.CylinderGeometry(0.24, 0.27, 0.08, 8);
+  const turretDrumGeo = new THREE.CylinderGeometry(0.19, 0.215, 0.22, 16);
+  const turretRingGeo = new THREE.TorusGeometry(0.21, 0.013, 8, 24);
+  turretRingGeo.rotateX(Math.PI / 2);
+  const turretCrownGeo = new THREE.CylinderGeometry(0.175, 0.19, 0.11, 12);
+  const turretForkGeo = new THREE.BoxGeometry(0.052, 0.36, 0.105);
+  const turretCapGeo = new THREE.CylinderGeometry(0.052, 0.052, 0.036, 12);
+  turretCapGeo.rotateZ(Math.PI / 2);
+  const prismEquatorialGeo = new THREE.TorusGeometry(0.165, 0.018, 10, 24);
+  const prismCoreGeo = new THREE.OctahedronGeometry(0.138, 0);
+  const prismShellGeo = new THREE.OctahedronGeometry(0.168, 0);
+  const prismProngGeo = new THREE.BoxGeometry(0.022, 0.022, 0.24);
+  const prismSealHexGeo = new THREE.RingGeometry(0.19, 0.255, 6);
+  const prismSealGoldGeo = new THREE.RingGeometry(0.265, 0.305, 6);
+  const prismBeamOuterGeo = new THREE.CylinderGeometry(0.034, 0.075, 1.0, 12, 1, true);
+  const prismBeamInnerGeo = new THREE.CylinderGeometry(0.014, 0.028, 1.0, 8, 1, true);
+
+  const turretSpecs: ReadonlyArray<{ readonly angleRad: number; readonly name: string }> = [
+    { angleRad: 0.52, name: 'deflector-prism-turret-alpha' }, // Front-Right Rim (+2.85, 0.52, +1.63)
+    { angleRad: -0.72, name: 'deflector-prism-turret-beta' } // North-East Rim (+2.47, 0.52, -2.16)
+  ];
+
+  const turretRigs: DeflectorPrismTurretRig[] = turretSpecs.map((spec) => {
+    const tx = Math.cos(spec.angleRad) * 3.28;
+    const tz = Math.sin(spec.angleRad) * 3.28;
+    const basePos = new THREE.Vector3(tx, 0.52, tz);
+
+    const turretRoot = new THREE.Group();
+    turretRoot.name = spec.name;
+    turretRoot.position.copy(basePos);
+    root.add(turretRoot);
+
+    const basePlate = new THREE.Mesh(turretBaseGeo, goldMat);
+    basePlate.position.y = 0.04;
+    basePlate.receiveShadow = true;
+    turretRoot.add(basePlate);
+
+    const statorDrum = new THREE.Mesh(turretDrumGeo, titaniumMat);
+    statorDrum.position.y = 0.19;
+    statorDrum.castShadow = true;
+    statorDrum.userData.pickId = 'hsm-housing';
+    turretRoot.add(statorDrum);
+    pickables.push(statorDrum);
+
+    const accentRing = new THREE.Mesh(turretRingGeo, prismAccentMat);
+    accentRing.position.y = 0.27;
+    turretRoot.add(accentRing);
+
+    const yawPivot = new THREE.Group();
+    yawPivot.position.y = 0.30;
+    turretRoot.add(yawPivot);
+
+    const crown = new THREE.Mesh(turretCrownGeo, prussianMat);
+    crown.position.y = 0.055;
+    yawPivot.add(crown);
+
+    for (const side of [-1, 1] as const) {
+      const fork = new THREE.Mesh(turretForkGeo, titaniumMat);
+      fork.position.set(side * 0.165, 0.24, 0);
+      yawPivot.add(fork);
+
+      const cap = new THREE.Mesh(turretCapGeo, goldMat);
+      cap.position.set(side * 0.195, 0.38, 0);
+      yawPivot.add(cap);
+    }
+
+    const pitchPivot = new THREE.Group();
+    pitchPivot.position.y = 0.38;
+    yawPivot.add(pitchPivot);
+
+    const eqRing = new THREE.Mesh(prismEquatorialGeo, goldMat);
+    pitchPivot.add(eqRing);
+
+    const prismCore = new THREE.Mesh(prismCoreGeo, prismCoreMat);
+    prismCore.scale.set(0.84, 0.84, 1.92);
+    prismCore.userData.pickId = 'ml-kem-core';
+    pitchPivot.add(prismCore);
+    pickables.push(prismCore);
+
+    const prismShell = new THREE.Mesh(prismShellGeo, prismShellMat);
+    prismShell.scale.set(0.92, 0.92, 2.12);
+    pitchPivot.add(prismShell);
+
+    for (let k = 0; k < 3; k += 1) {
+      const a = (k / 3) * Math.PI * 2 + Math.PI / 6;
+      const prong = new THREE.Mesh(prismProngGeo, k === 0 ? goldMat : titaniumMat);
+      prong.position.set(Math.cos(a) * 0.145, Math.sin(a) * 0.145, 0.14);
+      pitchPivot.add(prong);
+    }
+
+    // Snapping Emerald FIPS-204 Seal Halo mounted at prism aperture
+    const sealRingGroup = new THREE.Group();
+    sealRingGroup.position.set(0, 0, 0.29);
+    pitchPivot.add(sealRingGroup);
+
+    const sealHexMesh = new THREE.Mesh(prismSealHexGeo, prismSealMat);
+    sealRingGroup.add(sealHexMesh);
+
+    const sealGoldMesh = new THREE.Mesh(prismSealGoldGeo, prismSealGoldMat);
+    sealRingGroup.add(sealGoldMesh);
+
+    // Active optical counter-deflection / FIPS-204 lock beam in root space
+    const beamOuter = new THREE.Mesh(prismBeamOuterGeo, prismBeamOuterMat);
+    beamOuter.visible = false;
+    root.add(beamOuter);
+
+    const beamInner = new THREE.Mesh(prismBeamInnerGeo, prismBeamInnerMat);
+    beamInner.visible = false;
+    root.add(beamInner);
+
+    return {
+      root: turretRoot,
+      basePos,
+      yawPivot,
+      pitchPivot,
+      prismCore,
+      prismShell,
+      sealRingGroup,
+      sealHexMesh,
+      sealGoldMesh,
+      tipLocalOffset: new THREE.Vector3(0, 0, 0.30),
+      beamOuter,
+      beamInner,
+      yawAngle: Math.atan2(-tx, -tz),
+      pitchAngle: -0.45
+    };
+  });
+
+  // ---------------------------------------------------------------------------
+  // 5. SECONDARY NON-HUMAN ACTOR B: 4 ORBITING ML-KEM-1024 KEY CAPSULES
+  //    Autonomous horological cryo-key shuttles orbiting cleanly outside the RSA ring (r >= 3.40)
+  // ---------------------------------------------------------------------------
+  const capsuleGlowMat = new THREE.MeshStandardMaterial({
+    color: '#22d3ee',
+    emissive: '#10b981',
+    emissiveIntensity: 1.45,
+    roughness: 0.16,
+    metalness: 0.28
+  });
+
+  const capBodyGeo = new THREE.CylinderGeometry(0.082, 0.082, 0.28, 12);
+  capBodyGeo.rotateX(Math.PI / 2);
+  const capNoseGeo = new THREE.ConeGeometry(0.082, 0.14, 12);
+  capNoseGeo.rotateX(Math.PI / 2);
+  const capTailGeo = new THREE.ConeGeometry(0.082, 0.11, 12);
+  capTailGeo.rotateX(-Math.PI / 2);
+  const capCoreBandGeo = new THREE.CylinderGeometry(0.094, 0.094, 0.095, 6);
+  capCoreBandGeo.rotateX(Math.PI / 2);
+  const capFinGeo = new THREE.BoxGeometry(0.016, 0.095, 0.14);
+
+  const orbitingCapsules: OrbitingCapsuleRig[] = [0, 1, 2, 3].map((idx) => {
+    const capRoot = new THREE.Group();
+    capRoot.name = `ml-kem-key-capsule-${idx}`;
+    root.add(capRoot);
+
+    const body = new THREE.Mesh(capBodyGeo, titaniumMat);
+    body.userData.pickId = 'ml-kem-core';
+    capRoot.add(body);
+    pickables.push(body);
+
+    const nose = new THREE.Mesh(capNoseGeo, goldMat);
+    nose.position.z = 0.21;
+    capRoot.add(nose);
+
+    const tail = new THREE.Mesh(capTailGeo, prussianMat);
+    tail.position.z = -0.195;
+    capRoot.add(tail);
+
+    const band = new THREE.Mesh(capCoreBandGeo, capsuleGlowMat);
+    capRoot.add(band);
+
+    for (let f = 0; f < 3; f += 1) {
+      const fa = (f / 3) * Math.PI * 2;
+      const fin = new THREE.Mesh(capFinGeo, goldMat);
+      fin.position.set(Math.cos(fa) * 0.09, Math.sin(fa) * 0.09, -0.09);
+      fin.rotation.z = fa - Math.PI / 2;
+      capRoot.add(fin);
+    }
+
+    const baseAngle = (idx / 4) * Math.PI * 2 + 0.35;
+    const orbitRadius = 3.44 + (idx % 2) * 0.22;
+    return {
+      root: capRoot,
+      baseAngle,
+      orbitRadius,
+      tiltAmp: idx % 2 === 0 ? 0.68 : -0.58,
+      tiltPhase: idx * 1.15,
+      spinDir: 1,
+      currentRadius: orbitRadius,
+      currentY: orreryCenterY,
+      currentAngle: baseAngle
+    };
+  });
+
+  // ---------------------------------------------------------------------------
+  // 6. UNFOLDING HEXAGONAL EMERALD LATTICE SHIELD DOME + FIPS 203/204 LOCK RINGS
   // ---------------------------------------------------------------------------
   const shieldRadius = 2.66;
   const latticeShieldGroup = new THREE.Group();
@@ -1125,7 +1342,7 @@ export function createLivingVaultActors(
   fipsLockGroup.add(fipsRingB);
 
   // ---------------------------------------------------------------------------
-  // 5. ANIMATED QUANTUM-THREAT SHOR PROBE + CRIMSON BEAM + RICOCHET SPARKS
+  // 7. ANIMATED QUANTUM-THREAT SHOR PROBE + CRIMSON BEAM + RICOCHET SPARKS
   // ---------------------------------------------------------------------------
   const shorProbeGroup = new THREE.Group();
   const probeStandbyPos = new THREE.Vector3(4.15, 4.48, -0.78);
@@ -1237,7 +1454,7 @@ export function createLivingVaultActors(
   root.add(ricochetSparkInst);
 
   // ---------------------------------------------------------------------------
-  // 6. CYAN ML-DSA-87 VERIFICATION RINGS (Phase 3 ML_DSA_SIGN)
+  // 8. CYAN ML-DSA-87 VERIFICATION RINGS (Phase 3 ML_DSA_SIGN)
   // ---------------------------------------------------------------------------
   const mldsaRingsGroup = new THREE.Group();
   mldsaRingsGroup.position.copy(vaultCorePos);
@@ -1274,7 +1491,7 @@ export function createLivingVaultActors(
   mldsaRingsGroup.add(mldsaChevronInst);
 
   // ---------------------------------------------------------------------------
-  // 7. GOLDEN-EMERALD ZERO-BREACH CONFIRMATION HALO (Phase 4 VAULT_SEALED)
+  // 9. GOLDEN-EMERALD ZERO-BREACH CONFIRMATION HALO (Phase 4 VAULT_SEALED)
   // ---------------------------------------------------------------------------
   const sealedHaloGroup = new THREE.Group();
   sealedHaloGroup.position.set(0, orreryCenterY + 2.38, 0);
@@ -1314,6 +1531,8 @@ export function createLivingVaultActors(
   // Smooth damped animation weights
   let probeAttackBlend = 0;
   let shieldFlareBlend = 0.14;
+  let prismDeflectBlend = 0;
+  let prismSealBlend = 0;
   let mldsaBlend = 0;
   let sealedBlend = 0;
   let keyInsertBlend = 1;
@@ -1323,15 +1542,12 @@ export function createLivingVaultActors(
   let fipsAngleA = 0;
   let fipsAngleB = 0;
 
-  // Officer limb blend targets (left arm naturally extends across into HSM Console key port!)
-  let leftArmPitch = -0.82;
-  let leftArmRoll = 0.44;
-  let leftElbowBend = -0.14;
-  let rightArmPitch = -0.30;
-  let rightArmRoll = -0.10;
-  let rightElbowBend = -0.55;
-  let headYaw = 0.14;
-  let headPitch = -0.04;
+  // Damped robotic arm wrist target (relative to shoulder origin in consoleRoot XY plane)
+  let wristTargetDx = 0.39;
+  let wristTargetDy = 1.22 - ARM_SHOULDER_Y; // +0.33
+  let wristTiltOffset = 0;
+  let turretYawAngle = 0;
+  let jawSpread = 0;
 
   const update = (params: LivingVaultActorsUpdateParams): void => {
     const { dt, time, phaseId, isQuantumSafe, shorAttackActive, duskBlend, reducedMotion } = params;
@@ -1348,9 +1564,17 @@ export function createLivingVaultActors(
           ? 1.0
           : 0.18
         : ch.shieldFlare;
+    const targetPrismDeflect =
+      targetProbeAttack > 0.5
+        ? isQuantumSafe
+          ? 1.0
+          : 0.15
+        : ch.prismDeflectIntensity;
 
     probeAttackBlend = dampValue(probeAttackBlend, targetProbeAttack, 4.8, dt);
     shieldFlareBlend = dampValue(shieldFlareBlend, targetShieldFlare, 5.2, dt);
+    prismDeflectBlend = dampValue(prismDeflectBlend, targetPrismDeflect, 5.2, dt);
+    prismSealBlend = dampValue(prismSealBlend, ch.prismSealLock, 4.8, dt);
     mldsaBlend = dampValue(mldsaBlend, ch.mldsaVerifyRings, 5.0, dt);
     sealedBlend = dampValue(sealedBlend, ch.sealedHalo, 4.6, dt);
     keyInsertBlend = dampValue(keyInsertBlend, ch.keyInsertion, 5.5, dt);
@@ -1358,113 +1582,110 @@ export function createLivingVaultActors(
     arcRateBlend = dampValue(arcRateBlend, ch.arcFlowRate, 4.5, dt);
     fipsSpeedBlend = dampValue(fipsSpeedBlend, ch.fipsRingSpeed, 4.5, dt);
 
-    // -----------------------------------------------------------------------
-    // A. Chief Cryptographer Officer Living Animation (Breathing, Blink, Posture)
-    // -----------------------------------------------------------------------
-    const breath = reducedMotion ? 0 : Math.sin(time * 1.85) * 0.012;
-    upperTorsoGroup.position.y = 1.09 + breath;
-
-    // Blink every ~3.8 seconds for natural liveliness
-    const blinkCycle = time % 3.8;
-    const blinkScaleY =
-      !reducedMotion && blinkCycle > 3.66 && blinkCycle < 3.78
-        ? Math.max(0.14, 1 - Math.sin(((blinkCycle - 3.66) / 0.12) * Math.PI) * 0.88)
-        : 1.0;
-    for (const eg of eyeGroups) {
-      eg.scale.y = blinkScaleY;
-    }
-
-    // Target arm & head postures per choreography phase
-    let tLeftPitch = -0.82;
-    let tLeftRoll = 0.44;
-    let tLeftElbow = -0.14;
-    let tRightPitch = -0.24;
-    let tRightRoll = -0.10;
-    let tRightElbow = -0.52;
-    let tHeadYaw = 0.16;
-    let tHeadPitch = -0.04;
-
-    if (ch.officerPosture === 'keygen') {
-      const insertPulse = reducedMotion ? 0 : Math.sin(time * 2.2) * 0.04;
-      tLeftPitch = -0.86 + insertPulse;
-      tLeftRoll = 0.46;
-      tLeftElbow = -0.12 + insertPulse * 0.5;
-      tRightPitch = -0.28;
-      tRightRoll = -0.08;
-      tRightElbow = -0.56;
-      tHeadYaw = 0.18 + (reducedMotion ? 0 : Math.sin(time * 0.75) * 0.07);
-      tHeadPitch = -0.05;
-    } else if (ch.officerPosture === 'alert') {
-      tLeftPitch = -0.82;
-      tLeftRoll = 0.44;
-      tLeftElbow = -0.15;
-      tRightPitch = -0.78;
-      tRightRoll = -0.22;
-      tRightElbow = -0.84;
-      // Glances up toward incoming Shor Probe & defending shield!
-      tHeadYaw = 0.36 + (reducedMotion ? 0 : Math.sin(time * 1.4) * 0.05);
-      tHeadPitch = -0.18;
-    } else if (ch.officerPosture === 'inspect') {
-      tLeftPitch = -0.76;
-      tLeftRoll = 0.40;
-      tLeftElbow = -0.20;
-      // Raises cyan ML-DSA Verification Holo-Slate to inspect signature hash!
-      tRightPitch = -0.86;
-      tRightRoll = 0.12;
-      tRightElbow = -0.98;
-      tHeadYaw = -0.14 + (reducedMotion ? 0 : Math.sin(time * 0.9) * 0.06);
-      tHeadPitch = 0.05;
-    } else {
-      // 'sealed' — composed, proud zero-breach confirmation stance
-      tLeftPitch = -0.82;
-      tLeftRoll = 0.44;
-      tLeftElbow = -0.14;
-      tRightPitch = -0.38;
-      tRightRoll = -0.16;
-      tRightElbow = -0.48;
-      tHeadYaw = 0.06 + (reducedMotion ? 0 : Math.sin(time * 0.6) * 0.04);
-      tHeadPitch = -0.04 + (reducedMotion ? 0 : Math.sin(time * 1.6) * 0.03);
-    }
-
-    leftArmPitch = dampValue(leftArmPitch, tLeftPitch, 6.0, dt);
-    leftArmRoll = dampValue(leftArmRoll, tLeftRoll, 6.0, dt);
-    leftElbowBend = dampValue(leftElbowBend, tLeftElbow, 6.0, dt);
-    rightArmPitch = dampValue(rightArmPitch, tRightPitch, 6.0, dt);
-    rightArmRoll = dampValue(rightArmRoll, tRightRoll, 6.0, dt);
-    rightElbowBend = dampValue(rightElbowBend, tRightElbow, 6.0, dt);
-    headYaw = dampValue(headYaw, tHeadYaw, 5.5, dt);
-    headPitch = dampValue(headPitch, tHeadPitch, 5.5, dt);
-
-    leftShoulderPivot.rotation.set(leftArmPitch, 0, leftArmRoll);
-    leftElbowPivot.rotation.set(leftElbowBend, 0, 0.14);
-    rightShoulderPivot.rotation.set(rightArmPitch, 0.08, rightArmRoll);
-    rightElbowPivot.rotation.set(rightElbowBend, 0, 0);
-    headPivot.rotation.set(headPitch, headYaw, 0);
-
-    // Hardware Security Key subtle insertion travel & LED glow
-    hsmKeyGroup.position.z = 0.072 + keyInsertBlend * 0.028;
     const phaseAccentColor =
       ch.arcMode === 'sign'
-        ? colCyan
+        ? colCyanBright
         : ch.arcMode === 'sealed'
-          ? colGold
+          ? colGoldBright
           : ch.arcMode === 'defense' && !isQuantumSafe
             ? colCrimson
-            : colEmeraldBright;
-    keyLedMat.color.lerp(phaseAccentColor, alpha);
-    keyLedMat.emissive.lerp(phaseAccentColor, alpha);
-    keyLedMat.emissiveIntensity = 1.2 + (reducedMotion ? 0 : Math.sin(time * 5.0) * 0.35);
+            : colEmeraldGlow;
 
-    // Eyewear HUD lens subtle tint & Holo-Slate visibility
-    eyewearLensMat.color.lerp(phaseAccentColor, alpha);
-    eyewearLensMat.opacity = 0.14 + mldsaBlend * 0.12 + probeAttackBlend * 0.08;
-    badgeGlowMat.color.lerp(phaseAccentColor, alpha);
-    badgeGlowMat.emissive.lerp(phaseAccentColor, alpha);
+    // -----------------------------------------------------------------------
+    // A. PRIMARY NON-HUMAN ACTOR: Articulated Titanium HSM Key-Insertion Robotic Arm
+    //    Exact 2-link analytical IK seating the gleaming Titanium Seed Cartridge!
+    // -----------------------------------------------------------------------
+    let desiredDx = 0.39;
+    let desiredDy = 1.22 - ARM_SHOULDER_Y; // +0.33 (perfectly level with HSM slot mouth!)
+    let desiredWristTilt = 0;
+    let desiredTurretYaw = 0;
+    let desiredJawSpread = 0;
 
-    const slateAlpha = Math.max(mldsaBlend * 0.52, probeAttackBlend * 0.22);
-    holoSlateMat.opacity = slateAlpha;
-    holoSlateFrameMat.opacity = Math.min(0.95, slateAlpha * 1.65);
-    holoSlateGroup.visible = slateAlpha > 0.03;
+    if (ch.armPosture === 'insert') {
+      // Smooth rhythmic cartridge insertion & optical handshake seating stroke
+      const stroke = reducedMotion ? 1.0 : 0.5 + 0.5 * Math.sin(time * 1.85);
+      desiredDx = 0.28 + (0.45 + 0.55 * stroke) * 0.135; // 0.34..0.415 straight into HSM slot!
+      desiredDy = 0.33;
+      desiredWristTilt = 0;
+      desiredTurretYaw = reducedMotion ? 0 : Math.sin(time * 0.6) * 0.025;
+      desiredJawSpread = (1 - stroke) * 0.04;
+      if (!reducedMotion) {
+        seedCarouselPivot.rotation.y = time * 0.45;
+      }
+    } else if (ch.armPosture === 'lockdown') {
+      // High-torque locked clamp seating the cartridge deep during Shor defense
+      desiredDx = 0.415;
+      desiredDy = 0.33;
+      desiredWristTilt = 0;
+      desiredTurretYaw = 0;
+      desiredJawSpread = -0.02;
+    } else if (ch.armPosture === 'scan') {
+      // Lifts wrist & sweeps optical hash-audit laser fan across ML-DSA telemetry display!
+      const sweepY = reducedMotion ? 0 : Math.sin(time * 2.1) * 0.09;
+      desiredDx = 0.24;
+      desiredDy = 0.62 + sweepY;
+      desiredWristTilt = -0.18 + sweepY * 0.6;
+      desiredTurretYaw = reducedMotion ? -0.14 : -0.16 + Math.sin(time * 1.4) * 0.08;
+      desiredJawSpread = 0.03;
+    } else {
+      // 'sealed' — seated horological confirmation lock alignment
+      desiredDx = 0.405;
+      desiredDy = 0.33;
+      desiredWristTilt = 0;
+      desiredTurretYaw = 0;
+      desiredJawSpread = 0;
+    }
+
+    wristTargetDx = dampValue(wristTargetDx, desiredDx, 6.0, dt);
+    wristTargetDy = dampValue(wristTargetDy, desiredDy, 6.0, dt);
+    wristTiltOffset = dampValue(wristTiltOffset, desiredWristTilt, 6.0, dt);
+    turretYawAngle = dampValue(turretYawAngle, desiredTurretYaw, 5.5, dt);
+    jawSpread = dampValue(jawSpread, desiredJawSpread, 6.5, dt);
+
+    // Exact 2-link planar IK solver (elbow-up & swept back for Swiss horological robotics silhouette)
+    const maxReach = ARM_L1 + ARM_L2 - 0.04;
+    const minReach = Math.abs(ARM_L2 - ARM_L1) + 0.06;
+    const distRaw = Math.hypot(wristTargetDx, wristTargetDy);
+    const dClamped = Math.max(minReach, Math.min(maxReach, distRaw));
+    const ikAlpha = Math.atan2(-wristTargetDx, wristTargetDy);
+    const cosBeta = Math.max(
+      -1,
+      Math.min(1, (ARM_L1 * ARM_L1 + dClamped * dClamped - ARM_L2 * ARM_L2) / (2 * ARM_L1 * dClamped))
+    );
+    const cosGamma = Math.max(
+      -1,
+      Math.min(1, (ARM_L1 * ARM_L1 + ARM_L2 * ARM_L2 - dClamped * dClamped) / (2 * ARM_L1 * ARM_L2))
+    );
+    const q1 = ikAlpha + Math.acos(cosBeta);
+    const q2 = -(Math.PI - Math.acos(cosGamma));
+
+    armTurretPivot.rotation.y = turretYawAngle;
+    shoulderPivot.rotation.z = q1;
+    elbowPivot.rotation.z = q2;
+    wristPivot.rotation.z = -(q1 + q2) + wristTiltOffset;
+
+    upperJawPivot.rotation.z = jawSpread;
+    lowerJawPivot.rotation.z = -jawSpread;
+
+    // Arm LEDs, crystal seed cartridge glow & optical hash-audit fan
+    armLedMat.color.lerp(phaseAccentColor, alpha);
+    armLedMat.emissive.lerp(phaseAccentColor, alpha);
+    armLedMat.emissiveIntensity =
+      1.15 +
+      keyInsertBlend * 0.25 +
+      (reducedMotion ? 0 : Math.sin(time * (ch.armPosture === 'lockdown' ? 9.0 : 4.2)) * 0.32);
+
+    cartridgeCrystalMat.color.lerp(phaseAccentColor, alpha);
+    cartridgeCrystalMat.emissive.lerp(phaseAccentColor, alpha);
+    cartridgeCrystalMat.emissiveIntensity =
+      1.35 + (reducedMotion ? 0 : Math.sin(time * 5.2) * 0.35);
+
+    const scanAlpha = mldsaBlend * 0.42;
+    opticalScanFan.visible = scanAlpha > 0.03;
+    if (opticalScanFan.visible) {
+      opticalScanFanMat.opacity = scanAlpha * (0.85 + (reducedMotion ? 0 : Math.sin(time * 12) * 0.15));
+      opticalScanFan.rotation.x = reducedMotion ? 0 : Math.sin(time * 4.0) * 0.14;
+    }
 
     // -----------------------------------------------------------------------
     // B. Illuminated HSM Quantum Vault Terminal Dynamics
@@ -1473,13 +1694,17 @@ export function createLivingVaultActors(
     consoleAccentMat.emissive.lerp(phaseAccentColor, alpha);
     keySlotCollarMat.color.lerp(phaseAccentColor, alpha);
     keySlotCollarMat.emissive.lerp(phaseAccentColor, alpha);
+    keySlotCollarMat.emissiveIntensity =
+      1.3 + keyInsertBlend * 0.45 + (reducedMotion ? 0 : Math.sin(time * 5.0) * 0.25);
+    keySlotRecessMat.emissive.lerp(phaseAccentColor, alpha);
     consoleEmitterCoreMat.color.lerp(phaseAccentColor, alpha);
     consoleEmitterCoreMat.emissive.lerp(phaseAccentColor, alpha);
     consoleEmitterCore.rotation.y = time * 1.4;
     consoleEmitterCore.position.y = 0.09 + (reducedMotion ? 0 : Math.sin(time * 2.8) * 0.025);
     consoleEmitterRing.rotation.z = -time * 0.9;
 
-    screenMat.emissiveIntensity = 0.85 + duskBlend * 0.38 + (reducedMotion ? 0 : Math.sin(time * 3.0) * 0.06);
+    screenMat.emissiveIntensity =
+      0.85 + duskBlend * 0.38 + (reducedMotion ? 0 : Math.sin(time * 3.0) * 0.06);
     consoleHaloGroup.visible = sealedBlend > 0.04;
     consoleHaloGoldMat.opacity = sealedBlend * 0.82;
     consoleHaloEmeraldMat.opacity = sealedBlend * 0.72;
@@ -1487,12 +1712,44 @@ export function createLivingVaultActors(
     consoleHaloGroup.position.y = 2.22 + (reducedMotion ? 0 : Math.sin(time * 2.4) * 0.04);
 
     // -----------------------------------------------------------------------
-    // C. Encrypted Ciphertext Key-Exchange Arcs (HSM Console <-> Vault Core)
+    // C. Encrypted Ciphertext Key-Exchange Arcs + Expanding Cyan-Gold Pulse Rings
     // -----------------------------------------------------------------------
-    keyArcTubeMatA.color.lerp(ch.arcMode === 'defense' && !isQuantumSafe ? colCrimson : colCyan, alpha);
+    keyArcTubeMatA.color.lerp(
+      ch.arcMode === 'defense' && !isQuantumSafe ? colCrimson : colCyan,
+      alpha
+    );
     keyArcTubeMatB.color.lerp(ch.arcMode === 'sign' ? colCyan : colGold, alpha);
     keyArcTubeMatA.opacity = 0.22 + Math.min(0.32, arcRateBlend * 0.14);
     keyArcTubeMatB.opacity = 0.20 + Math.min(0.30, arcRateBlend * 0.13);
+
+    // Travelling expanding cyan-gold key-encapsulation rings pulsing from HSM into lattice orrery
+    const primaryArc = keyArcCurves[0];
+    for (let i = 0; i < pulseRingCount; i += 1) {
+      const u = (i / pulseRingCount + time * 0.26 * arcRateBlend) % 1.0;
+      primaryArc.getPointAt(u, tmpVecA);
+      primaryArc.getTangentAt(u, tmpDir);
+      tmpDir.normalize();
+      tmpQuatA.setFromUnitVectors(tmpForward, tmpDir);
+
+      const ringMesh = pulseRingMeshes[i];
+      ringMesh.position.copy(tmpVecA);
+      ringMesh.quaternion.copy(tmpQuatA);
+      const ringScale = 0.52 + u * 1.48;
+      ringMesh.scale.setScalar(ringScale);
+
+      const ringMat = pulseRingMats[i];
+      const targetRingCol =
+        ch.arcMode === 'defense' && !isQuantumSafe
+          ? colCrimson
+          : ch.arcMode === 'sign'
+            ? colCyanBright
+            : i % 2 === 0
+              ? colCyanBright
+              : colGoldBright;
+      ringMat.color.lerp(targetRingCol, alpha);
+      const fadeEnvelope = Math.sin(u * Math.PI);
+      ringMat.opacity = fadeEnvelope * (0.48 + keyInsertBlend * 0.34);
+    }
 
     keyPacketMat.emissive.lerp(phaseAccentColor, alpha);
     for (let i = 0; i < keyPacketCount; i += 1) {
@@ -1529,14 +1786,14 @@ export function createLivingVaultActors(
       0.75 + probeAttackBlend * (1.45 + (reducedMotion ? 0 : Math.sin(time * 10.0) * 0.35));
 
     // Compute exact vector from Vault Core to Shor Probe for Beam & Shield Deflection Disc
-    tmpDir.copy(shorProbeGroup.position).sub(vaultCorePos);
-    const probeDist = Math.max(0.1, tmpDir.length());
-    tmpDir.divideScalar(probeDist);
+    tmpProbeDir.copy(shorProbeGroup.position).sub(vaultCorePos);
+    const probeDist = Math.max(0.1, tmpProbeDir.length());
+    tmpProbeDir.divideScalar(probeDist);
 
     // Impact point sits cleanly on the Hexagonal Emerald Shield surface (or core if breached)
     const impactDist = isQuantumSafe ? shieldRadius + 0.04 : 0.75;
-    tmpVecB.copy(vaultCorePos).addScaledVector(tmpDir, impactDist); // Shield impact point
-    tmpVecC.copy(shorProbeGroup.position).addScaledVector(tmpDir, -0.34); // Probe muzzle
+    tmpVecB.copy(vaultCorePos).addScaledVector(tmpProbeDir, impactDist); // Shield impact point
+    tmpVecC.copy(shorProbeGroup.position).addScaledVector(tmpProbeDir, -0.34); // Probe muzzle
 
     const beamVisible = probeAttackBlend > 0.06;
     probeBeamMesh.visible = beamVisible;
@@ -1547,13 +1804,14 @@ export function createLivingVaultActors(
     if (beamVisible) {
       const beamLen = Math.max(0.2, tmpVecC.distanceTo(tmpVecB));
       tmpVecA.copy(tmpVecB).add(tmpVecC).multiplyScalar(0.5);
-      tmpQuatA.setFromUnitVectors(tmpUp, tmpDir);
+      tmpQuatA.setFromUnitVectors(tmpUp, tmpProbeDir);
 
       const pulseW = 1.0 + (reducedMotion ? 0 : Math.sin(time * 14.0) * 0.18);
       probeBeamMesh.position.copy(tmpVecA);
       probeBeamMesh.quaternion.copy(tmpQuatA);
       probeBeamMesh.scale.set(pulseW, beamLen, pulseW);
-      probeBeamMat.opacity = probeAttackBlend * (0.72 + (reducedMotion ? 0 : Math.sin(time * 12.0) * 0.12));
+      probeBeamMat.opacity =
+        probeAttackBlend * (0.72 + (reducedMotion ? 0 : Math.sin(time * 12.0) * 0.12));
 
       probeBeamCore.position.copy(tmpVecA);
       probeBeamCore.quaternion.copy(tmpQuatA);
@@ -1579,12 +1837,11 @@ export function createLivingVaultActors(
         for (let i = 0; i < sparkCount; i += 1) {
           const cycle = (i / sparkCount + time * 1.65) % 1.0;
           const theta = (i / sparkCount) * Math.PI * 2 + time * 1.4;
-          // Tangent spray perpendicular to beam + slight outward bounce along tmpDir
           const spread = cycle * 1.35;
           tmpVecA.copy(tmpVecB);
-          tmpVecA.x += tmpDir.x * (cycle * 0.55) + Math.cos(theta) * spread * 0.45;
-          tmpVecA.y += tmpDir.y * (cycle * 0.55) + Math.sin(theta) * spread * 0.78 + cycle * 0.45;
-          tmpVecA.z += tmpDir.z * (cycle * 0.55) + Math.sin(theta + 1.2) * spread * 0.55;
+          tmpVecA.x += tmpProbeDir.x * (cycle * 0.55) + Math.cos(theta) * spread * 0.45;
+          tmpVecA.y += tmpProbeDir.y * (cycle * 0.55) + Math.sin(theta) * spread * 0.78 + cycle * 0.45;
+          tmpVecA.z += tmpProbeDir.z * (cycle * 0.55) + Math.sin(theta + 1.2) * spread * 0.55;
           tmpEuler.set(time * 5 + i, time * 4, i);
           tmpQuatB.setFromEuler(tmpEuler);
           tmpScale.setScalar(Math.max(0.01, (1 - cycle) * 1.25));
@@ -1593,6 +1850,191 @@ export function createLivingVaultActors(
         }
         ricochetSparkInst.instanceMatrix.needsUpdate = true;
       }
+    }
+
+    // -----------------------------------------------------------------------
+    // E. SECONDARY NON-HUMAN ACTOR A: Dual Shor-Attack Optical Deflector Prism Turrets
+    //    Swivel to counter incoming Shor beams in Phase 02 & snap emerald FIPS-204 seals in Phase 04!
+    // -----------------------------------------------------------------------
+    const prismActiveColor =
+      probeAttackBlend > 0.5 && !isQuantumSafe
+        ? colCrimson
+        : ch.arcMode === 'sign'
+          ? colCyanBright
+          : colEmeraldGlow;
+    prismCoreMat.color.lerp(prismActiveColor, alpha);
+    prismCoreMat.emissive.lerp(prismActiveColor, alpha);
+    prismCoreMat.emissiveIntensity =
+      1.15 +
+      prismDeflectBlend * 0.85 +
+      prismSealBlend * 0.55 +
+      (reducedMotion ? 0 : Math.sin(time * 4.8) * 0.2);
+
+    prismAccentMat.color.lerp(phaseAccentColor, alpha);
+    prismAccentMat.emissive.lerp(phaseAccentColor, alpha);
+    prismShellMat.color.lerp(ch.arcMode === 'sealed' ? colGoldBright : colCyanBright, alpha);
+
+    prismBeamOuterMat.color.lerp(
+      prismSealBlend > 0.5 ? colGoldBright : isQuantumSafe ? colEmeraldBright : colCrimson,
+      alpha
+    );
+    prismBeamInnerMat.color.lerp(
+      prismSealBlend > 0.5 ? colEmeraldGlow : isQuantumSafe ? colCyanBright : colCrimson,
+      alpha
+    );
+
+    const turretBeamStrength = Math.max(
+      prismDeflectBlend * (isQuantumSafe ? 1.0 : 0.25),
+      prismSealBlend * 0.65
+    );
+    prismBeamOuterMat.opacity = turretBeamStrength * 0.58;
+    prismBeamInnerMat.opacity = turretBeamStrength * 0.88;
+
+    prismSealMat.opacity = prismSealBlend * 0.88;
+    prismSealGoldMat.opacity = prismSealBlend * 0.92;
+
+    const turretGimbalAlpha = dampFactor(6.5, dt);
+    for (let ti = 0; ti < turretRigs.length; ti += 1) {
+      const rig = turretRigs[ti];
+      // Select optical target per active phase
+      if (probeAttackBlend > 0.35) {
+        // Track exact honeycomb impact vertex countering the Shor lance!
+        tmpVecD.copy(tmpVecB);
+      } else if (prismSealBlend > 0.5) {
+        // Snap cleanly upward toward the golden-emerald FIPS-204 confirmation halo!
+        tmpVecD.set(rig.basePos.x * 0.48, orreryCenterY + 2.25, rig.basePos.z * 0.48);
+      } else {
+        // Sweep calmly across the ML-KEM lattice orrery core
+        tmpVecD.set(
+          Math.sin(time * 0.6 + ti * 1.8) * 0.45,
+          orreryCenterY + Math.cos(time * 0.5 + ti) * 0.35,
+          Math.cos(time * 0.6 + ti * 1.8) * 0.45
+        );
+      }
+
+      // Compute exact world pivot origin (basePos + (0, 0.68, 0))
+      const pivotX = rig.basePos.x;
+      const pivotY = rig.basePos.y + 0.68;
+      const pivotZ = rig.basePos.z;
+      const dx = tmpVecD.x - pivotX;
+      const dy = tmpVecD.y - pivotY;
+      const dz = tmpVecD.z - pivotZ;
+      const horizDist = Math.max(0.05, Math.hypot(dx, dz));
+
+      const targetYaw = Math.atan2(dx, dz);
+      // Local +Z pitched UP requires negative X rotation in Three.js
+      const targetPitch = -Math.atan2(dy, horizDist);
+
+      rig.yawAngle += shortestAngleDiff(rig.yawAngle, targetYaw) * turretGimbalAlpha;
+      rig.pitchAngle += (targetPitch - rig.pitchAngle) * turretGimbalAlpha;
+
+      rig.yawPivot.rotation.y = rig.yawAngle;
+      rig.pitchPivot.rotation.x = rig.pitchAngle;
+
+      // Spin crystalline prism smoothly inside its equatorial gimbal
+      const prismSpin = reducedMotion ? 0 : time * (1.2 + prismDeflectBlend * 3.2 + prismSealBlend * 0.6);
+      rig.prismCore.rotation.z = prismSpin * (ti === 0 ? 1 : -1);
+      rig.prismShell.rotation.z = -prismSpin * 0.65;
+
+      // Snapping emerald FIPS-204 hexagonal seal collar on prism aperture
+      rig.sealRingGroup.visible = prismSealBlend > 0.04;
+      if (rig.sealRingGroup.visible) {
+        const snapScale = 1.48 - prismSealBlend * 0.48; // Contracts tightly to 1.0 as seal snaps!
+        rig.sealRingGroup.scale.setScalar(snapScale);
+        rig.sealHexMesh.rotation.z = time * 0.9 * (ti === 0 ? 1 : -1);
+        rig.sealGoldMesh.rotation.z = -time * 0.65 * (ti === 0 ? 1 : -1);
+      }
+
+      // Active optical counter-deflection beam (Phase 02) or FIPS-204 vertical lock beam (Phase 04)
+      const showTurretBeam = turretBeamStrength > 0.06;
+      rig.beamOuter.visible = showTurretBeam;
+      rig.beamInner.visible = showTurretBeam;
+      if (showTurretBeam) {
+        // Compute world prism tip without allocating (using exact gimbal yaw & pitch)
+        const cosP = Math.cos(-rig.pitchAngle);
+        const sinP = Math.sin(-rig.pitchAngle);
+        const sinY = Math.sin(rig.yawAngle);
+        const cosY = Math.cos(rig.yawAngle);
+        const tipDist = 0.30;
+        tmpVecE.set(
+          pivotX + sinY * cosP * tipDist,
+          pivotY + sinP * tipDist,
+          pivotZ + cosY * cosP * tipDist
+        );
+
+        tmpDir.copy(tmpVecD).sub(tmpVecE);
+        const bLen = Math.max(0.15, tmpDir.length());
+        tmpDir.divideScalar(bLen);
+        tmpQuatA.setFromUnitVectors(tmpUp, tmpDir);
+        tmpVecA.copy(tmpVecE).add(tmpVecD).multiplyScalar(0.5);
+
+        const beamW =
+          (prismSealBlend > 0.5 ? 0.68 : 1.0) +
+          (reducedMotion ? 0 : Math.sin(time * 13.0 + ti * 1.5) * 0.14);
+        rig.beamOuter.position.copy(tmpVecA);
+        rig.beamOuter.quaternion.copy(tmpQuatA);
+        rig.beamOuter.scale.set(beamW, bLen, beamW);
+
+        rig.beamInner.position.copy(tmpVecA);
+        rig.beamInner.quaternion.copy(tmpQuatA);
+        rig.beamInner.scale.set(beamW * 0.9, bLen, beamW * 0.9);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // F. SECONDARY NON-HUMAN ACTOR B: 4 Orbiting ML-KEM-1024 Key Capsules
+    // -----------------------------------------------------------------------
+    capsuleGlowMat.color.lerp(phaseAccentColor, alpha);
+    capsuleGlowMat.emissive.lerp(phaseAccentColor, alpha);
+    capsuleGlowMat.emissiveIntensity =
+      1.25 + (reducedMotion ? 0 : Math.sin(time * 4.5) * 0.3);
+
+    const capsuleSpeed =
+      ch.capsuleFormation === 'intercept'
+        ? 0.92
+        : ch.capsuleFormation === 'diamond'
+          ? 0.42
+          : ch.capsuleFormation === 'crown'
+            ? 0.28
+            : 0.48;
+
+    for (let ci = 0; ci < orbitingCapsules.length; ci += 1) {
+      const cap = orbitingCapsules[ci];
+      if (!reducedMotion) {
+        cap.currentAngle += dt * capsuleSpeed * cap.spinDir;
+      }
+      const targetRad =
+        ch.capsuleFormation === 'intercept'
+          ? 3.38
+          : ch.capsuleFormation === 'diamond'
+            ? 3.48
+            : ch.capsuleFormation === 'crown'
+              ? 3.55
+              : cap.orbitRadius;
+      const targetY =
+        ch.capsuleFormation === 'diamond'
+          ? orreryCenterY
+          : ch.capsuleFormation === 'crown'
+            ? orreryCenterY + 1.18 + Math.sin(cap.currentAngle * 2 + ci) * 0.12
+            : orreryCenterY + Math.sin(cap.currentAngle + cap.tiltPhase) * cap.tiltAmp;
+
+      cap.currentRadius = dampValue(cap.currentRadius, targetRad, 4.5, dt);
+      cap.currentY = dampValue(cap.currentY, targetY, 4.5, dt);
+
+      const cx = Math.cos(cap.currentAngle) * cap.currentRadius;
+      const cz = Math.sin(cap.currentAngle) * cap.currentRadius;
+      cap.root.position.set(cx, cap.currentY, cz);
+
+      // Look smoothly along orbital tangent (next point ahead by +0.08 rad)
+      const nextA = cap.currentAngle + 0.08;
+      const nextY =
+        ch.capsuleFormation === 'diamond'
+          ? orreryCenterY
+          : ch.capsuleFormation === 'crown'
+            ? orreryCenterY + 1.18 + Math.sin(nextA * 2 + ci) * 0.12
+            : orreryCenterY + Math.sin(nextA + cap.tiltPhase) * cap.tiltAmp;
+      tmpVecA.set(Math.cos(nextA) * cap.currentRadius, nextY, Math.sin(nextA) * cap.currentRadius);
+      cap.root.lookAt(tmpVecA);
     }
 
     // Hexagonal Emerald Lattice Shield Dome unfold & 7-Cell Honeycomb impact deflection flare
@@ -1611,7 +2053,7 @@ export function createLivingVaultActors(
     const deflectAlpha = probeAttackBlend * (isQuantumSafe ? 0.95 : 0.0);
     deflectHexGroup.visible = deflectAlpha > 0.03;
     if (deflectHexGroup.visible) {
-      deflectHexGroup.position.copy(tmpDir).multiplyScalar(shieldRadius + 0.06);
+      deflectHexGroup.position.copy(tmpProbeDir).multiplyScalar(shieldRadius + 0.06);
       deflectHexGroup.lookAt(shorProbeGroup.position);
       const flarePulse = 1.0 + (reducedMotion ? 0 : Math.sin(time * 9.5) * 0.10);
       deflectHexGroup.scale.setScalar(0.45 + probeAttackBlend * 0.62);
@@ -1625,7 +2067,7 @@ export function createLivingVaultActors(
     }
 
     // -----------------------------------------------------------------------
-    // E. Rotating Golden Concentric FIPS 203/204 Vault Lock Rings
+    // G. Rotating Golden Concentric FIPS 203/204 Vault Lock Rings
     // -----------------------------------------------------------------------
     fipsAngleA += dt * 0.55 * fipsSpeedBlend;
     fipsAngleB -= dt * 0.42 * fipsSpeedBlend;
@@ -1642,7 +2084,7 @@ export function createLivingVaultActors(
     );
 
     // -----------------------------------------------------------------------
-    // F. Cyan ML-DSA-87 Verification Rings (Phase 3 ML_DSA_SIGN)
+    // H. Cyan ML-DSA-87 Verification Rings (Phase 3 ML_DSA_SIGN)
     // -----------------------------------------------------------------------
     mldsaRingsGroup.visible = mldsaBlend > 0.03;
     if (mldsaRingsGroup.visible) {
@@ -1673,7 +2115,7 @@ export function createLivingVaultActors(
     }
 
     // -----------------------------------------------------------------------
-    // G. Golden-Emerald Zero-Breach Confirmation Halo (Phase 4 VAULT_SEALED)
+    // I. Golden-Emerald Zero-Breach Confirmation Halo (Phase 4 VAULT_SEALED)
     // -----------------------------------------------------------------------
     sealedHaloGroup.visible = sealedBlend > 0.03;
     if (sealedHaloGroup.visible) {

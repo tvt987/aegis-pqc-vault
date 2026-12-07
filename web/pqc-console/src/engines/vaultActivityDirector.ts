@@ -7,7 +7,8 @@ export type VaultCeremonyPhaseId =
   | 'VAULT_SEALED';
 
 export type VaultCeremonyAccent = 'emerald' | 'crimson' | 'cyan' | 'gold';
-export type OfficerPostureMode = 'keygen' | 'alert' | 'inspect' | 'sealed';
+export type HsmArmPostureMode = 'insert' | 'lockdown' | 'scan' | 'sealed';
+export type KeyCapsuleFormation = 'orbit' | 'intercept' | 'diamond' | 'crown';
 export type KeyArcMode = 'keygen' | 'defense' | 'sign' | 'sealed';
 
 export interface VaultPhaseChoreography {
@@ -16,11 +17,14 @@ export interface VaultPhaseChoreography {
   readonly arcMode: KeyArcMode;
   readonly probeAttack: number;
   readonly shieldFlare: number;
+  readonly prismDeflectIntensity: number;
+  readonly prismSealLock: number;
   readonly fipsRingSpeed: number;
   readonly fipsRingLockAlign: number;
   readonly mldsaVerifyRings: number;
   readonly sealedHalo: number;
-  readonly officerPosture: OfficerPostureMode;
+  readonly armPosture: HsmArmPostureMode;
+  readonly capsuleFormation: KeyCapsuleFormation;
 }
 
 export interface VaultCeremonyPhaseSpec {
@@ -58,8 +62,8 @@ export const VAULT_CEREMONY_PHASES: readonly VaultCeremonyPhaseSpec[] = [
       VI: 'PHA 01'
     },
     caption: {
-      EN: 'Chief cryptographer inserts titanium HSM key; golden lattice seeds stream into vault orrery',
-      VI: 'Chuyên gia nạp khóa HSM titan; hạt giống mạng lattice truyền vào lõi vault'
+      EN: 'Titanium HSM robotic arm inserts cryptographic seed cartridge; cyan-gold encapsulation rings stream into vault orrery',
+      VI: 'Cánh tay robot HSM titan nạp lõi hạt giống mật mã; vòng bao gói lam-vàng truyền vào lõi vault'
     },
     choreography: {
       keyInsertion: 1.0,
@@ -67,11 +71,14 @@ export const VAULT_CEREMONY_PHASES: readonly VaultCeremonyPhaseSpec[] = [
       arcMode: 'keygen',
       probeAttack: 0.0,
       shieldFlare: 0.14,
+      prismDeflectIntensity: 0.0,
+      prismSealLock: 0.0,
       fipsRingSpeed: 0.55,
       fipsRingLockAlign: 0.15,
       mldsaVerifyRings: 0.0,
       sealedHalo: 0.0,
-      officerPosture: 'keygen'
+      armPosture: 'insert',
+      capsuleFormation: 'orbit'
     }
   },
   {
@@ -79,7 +86,7 @@ export const VAULT_CEREMONY_PHASES: readonly VaultCeremonyPhaseSpec[] = [
     stepNumber: 2,
     durationSec: 7.5,
     accent: 'crimson',
-    telemetryCode: 'SHOR-QFT // LATTICE SHIELD ACTIVE',
+    telemetryCode: 'SHOR-QFT // PRISM DEFLECTORS ACTIVE',
     label: {
       EN: 'Quantum Attack',
       VI: 'Chặn Tấn Công Shor'
@@ -89,20 +96,23 @@ export const VAULT_CEREMONY_PHASES: readonly VaultCeremonyPhaseSpec[] = [
       VI: 'PHA 02'
     },
     caption: {
-      EN: 'Crimson Shor probe attacks vault; emerald hexagonal lattice shield flares and deflects cleanly',
-      VI: 'Đầu dò Shor đỏ tấn công; khiên lưới lục giác ngọc lục bảo bung sáng và chặn đứng'
+      EN: 'Dual optical deflector prism turrets swivel to counter crimson Shor beam as emerald lattice shield flares',
+      VI: 'Cặp tháp lăng kính quang học xoay góc chặn tia Shor đỏ khi khiên lưới ngọc lục bảo bung sáng'
     },
     choreography: {
-      keyInsertion: 0.92,
+      keyInsertion: 0.94,
       arcFlowRate: 1.65,
       arcMode: 'defense',
       probeAttack: 1.0,
       shieldFlare: 1.0,
+      prismDeflectIntensity: 1.0,
+      prismSealLock: 0.0,
       fipsRingSpeed: 1.85,
       fipsRingLockAlign: 0.45,
       mldsaVerifyRings: 0.08,
       sealedHalo: 0.0,
-      officerPosture: 'alert'
+      armPosture: 'lockdown',
+      capsuleFormation: 'intercept'
     }
   },
   {
@@ -120,20 +130,23 @@ export const VAULT_CEREMONY_PHASES: readonly VaultCeremonyPhaseSpec[] = [
       VI: 'PHA 03'
     },
     caption: {
-      EN: 'Cyan ML-DSA-87 verification rings lock around central seal while officer audits signature hash',
-      VI: 'Vòng xác thực ML-DSA-87 xanh lam khóa dấu niêm phong khi chuyên gia kiểm tra chữ ký'
+      EN: 'Robotic optical scanner audits ML-DSA-87 hash while cyan rings and orbiting key capsules lock in formation',
+      VI: 'Đầu quét quang học robot kiểm toán băm ML-DSA-87 khi vòng xanh lam và khoang khóa quỹ đạo khóa đội hình'
     },
     choreography: {
-      keyInsertion: 0.85,
+      keyInsertion: 0.52,
       arcFlowRate: 1.35,
       arcMode: 'sign',
       probeAttack: 0.0,
       shieldFlare: 0.22,
+      prismDeflectIntensity: 0.18,
+      prismSealLock: 0.35,
       fipsRingSpeed: 0.85,
       fipsRingLockAlign: 0.72,
       mldsaVerifyRings: 1.0,
       sealedHalo: 0.18,
-      officerPosture: 'inspect'
+      armPosture: 'scan',
+      capsuleFormation: 'diamond'
     }
   },
   {
@@ -141,7 +154,7 @@ export const VAULT_CEREMONY_PHASES: readonly VaultCeremonyPhaseSpec[] = [
     stepNumber: 4,
     durationSec: 7.5,
     accent: 'gold',
-    telemetryCode: 'ZERO-BREACH // FIPS 203 SEALED',
+    telemetryCode: 'ZERO-BREACH // FIPS 203/204 SEALED',
     label: {
       EN: 'Vault Sealed',
       VI: 'Niêm Phong FIPS 203'
@@ -151,8 +164,8 @@ export const VAULT_CEREMONY_PHASES: readonly VaultCeremonyPhaseSpec[] = [
       VI: 'PHA 04'
     },
     caption: {
-      EN: 'Golden-emerald zero-breach confirmation halo crowns vault orrery and HSM hardware console',
-      VI: 'Vầng hào quang vàng-ngọc xác nhận niêm phong không rò rỉ trên lõi vault và trạm HSM'
+      EN: 'Dual deflector prisms snap emerald FIPS-204 seals as golden-emerald zero-breach halo crowns vault orrery',
+      VI: 'Cặp lăng kính quang học chốt niêm phong FIPS-204 ngọc lục bảo khi hào quang không rò rỉ tỏa sáng'
     },
     choreography: {
       keyInsertion: 1.0,
@@ -160,11 +173,14 @@ export const VAULT_CEREMONY_PHASES: readonly VaultCeremonyPhaseSpec[] = [
       arcMode: 'sealed',
       probeAttack: 0.0,
       shieldFlare: 0.30,
+      prismDeflectIntensity: 0.0,
+      prismSealLock: 1.0,
       fipsRingSpeed: 0.35,
       fipsRingLockAlign: 1.0,
       mldsaVerifyRings: 0.35,
       sealedHalo: 1.0,
-      officerPosture: 'sealed'
+      armPosture: 'sealed',
+      capsuleFormation: 'crown'
     }
   }
 ];

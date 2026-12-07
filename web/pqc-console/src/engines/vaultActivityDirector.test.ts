@@ -38,7 +38,7 @@ describe('Wave 18 Living World Vault Activity Director', () => {
     }
   });
 
-  it('exposes distinct choreography targets for each living ceremony phase', () => {
+  it('exposes distinct non-human vault robotics choreography targets for each ceremony phase', () => {
     const keygen = getVaultCeremonyPhaseSpec('HSM_KEYGEN').choreography;
     const attack = getVaultCeremonyPhaseSpec('QUANTUM_ATTACK').choreography;
     const sign = getVaultCeremonyPhaseSpec('ML_DSA_SIGN').choreography;
@@ -46,20 +46,28 @@ describe('Wave 18 Living World Vault Activity Director', () => {
 
     expect(keygen.keyInsertion).toBe(1.0);
     expect(keygen.probeAttack).toBe(0);
-    expect(keygen.officerPosture).toBe('keygen');
+    expect(keygen.prismDeflectIntensity).toBe(0);
+    expect(keygen.prismSealLock).toBe(0);
+    expect(keygen.armPosture).toBe('insert');
+    expect(keygen.capsuleFormation).toBe('orbit');
 
     expect(attack.probeAttack).toBe(1.0);
     expect(attack.shieldFlare).toBe(1.0);
+    expect(attack.prismDeflectIntensity).toBe(1.0);
     expect(attack.fipsRingSpeed).toBeGreaterThan(keygen.fipsRingSpeed);
-    expect(attack.officerPosture).toBe('alert');
+    expect(attack.armPosture).toBe('lockdown');
+    expect(attack.capsuleFormation).toBe('intercept');
 
     expect(sign.mldsaVerifyRings).toBe(1.0);
     expect(sign.probeAttack).toBe(0);
-    expect(sign.officerPosture).toBe('inspect');
+    expect(sign.armPosture).toBe('scan');
+    expect(sign.capsuleFormation).toBe('diamond');
 
     expect(sealed.sealedHalo).toBe(1.0);
     expect(sealed.fipsRingLockAlign).toBe(1.0);
-    expect(sealed.officerPosture).toBe('sealed');
+    expect(sealed.prismSealLock).toBe(1.0);
+    expect(sealed.armPosture).toBe('sealed');
+    expect(sealed.capsuleFormation).toBe('crown');
   });
 
   it('manages manual selection, stepping, cycle wrap count, and auto-cycle toggling deterministically', () => {
@@ -130,7 +138,7 @@ describe('Wave 18 Living World Vault Activity Director', () => {
     expect(auto.activePhase).toBe('QUANTUM_ATTACK');
   });
 
-  it('enforces Zero-Lag 60 FPS and anatomical face-clearance craft invariants in livingVaultActors.ts', () => {
+  it('enforces Wave 21C Zero-Lag 60 FPS and Context-Authentic Non-Human Vault Robotics invariants in livingVaultActors.ts', () => {
     const src = readFileSync(
       resolve(process.cwd(), 'src/graphics/livingVaultActors.ts'),
       'utf-8'
@@ -139,9 +147,27 @@ describe('Wave 18 Living World Vault Activity Director', () => {
     expect(src).not.toContain('dangerouslySetInnerHTML');
     expect(src).not.toContain('innerHTML');
     expect(src).not.toContain('eval(');
-    expect(src).toContain('Math.PI * 0.46');
-    expect(src).toContain('hairCrown.rotation.x = -0.60');
+    // Confirm ZERO cartoon human character geometry remains
+    expect(src).not.toContain('officerRoot');
+    expect(src).not.toContain('skinMat');
+    expect(src).not.toContain('hairCrown');
+    expect(src).not.toContain('blazerCore');
+    expect(src).not.toContain('scleraMat');
+    expect(src).not.toContain('Chief Cryptographer');
+    // Confirm Wave 21C horological HSM robotics & quantum optical deflectors are present
+    expect(src).toContain('titanium-hsm-robotic-arm');
+    expect(src).toContain('deflector-prism-turret-alpha');
+    expect(src).toContain('deflector-prism-turret-beta');
+    expect(src).toContain('ml-kem-key-capsule-');
+    expect(src).toContain('pulseRingMeshes');
     const emojiRe = /\p{Extended_Pictographic}/u;
     expect(emojiRe.test(src)).toBe(false);
+
+    // Confirm zero human cryptographer captions remain in ceremony phase specs
+    for (const phase of VAULT_CEREMONY_PHASES) {
+      expect(phase.caption.EN.toLowerCase()).not.toContain('cryptographer');
+      expect(phase.caption.EN.toLowerCase()).not.toContain('officer');
+      expect(phase.caption.VI.toLowerCase()).not.toContain('chuyên gia');
+    }
   });
 });

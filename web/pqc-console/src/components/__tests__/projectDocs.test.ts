@@ -8,12 +8,28 @@ const DOC_FILES = [
   {
     name: '01-project-overview.md',
     content: overviewDoc,
-    requiredTerms: ['Aegis PQC Vault', 'FIPS 203', 'FIPS 204', 'Mosca', '.NET 10', 'Chief Cryptographer']
+    requiredTerms: [
+      'Aegis PQC Vault',
+      'FIPS 203',
+      'FIPS 204',
+      'Mosca',
+      '.NET 10',
+      'Titanium HSM Key-Insertion Robotic Arm',
+      'Deflector Prism Turrets'
+    ]
   },
   {
     name: '02-user-guide.md',
     content: userGuideDoc,
-    requiredTerms: ['HSM Keygen', 'Quantum Attack', 'ML-DSA Sign', 'Vault Sealed', 'Chief Cryptographer', 'Mosca']
+    requiredTerms: [
+      'HSM Keygen',
+      'Quantum Attack',
+      'ML-DSA Sign',
+      'Vault Sealed',
+      'Titanium HSM Key-Insertion Robotic Arm',
+      'Deflector Prism Turrets',
+      'Mosca'
+    ]
   },
   {
     name: '03-tech-architecture.md',

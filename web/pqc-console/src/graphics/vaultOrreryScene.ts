@@ -811,7 +811,7 @@ export function mountVaultOrreryScene(options: {
   );
   encapsGroup.add(packetInst);
 
-  // Wave 18 Living World & Interactive Actors: Chief Cryptographer, HSM Console, Shor Probe & Hex Lattice Shield
+  // Wave 21C Context-Authentic Non-Human Vault Actors: Titanium HSM Robotic Arm, Dual Shor Deflector Prism Turrets & Orbiting ML-KEM Key Capsules
   const livingActors = createLivingVaultActors({
     scene,
     orreryCenterY: ORRERY_CENTER_Y,

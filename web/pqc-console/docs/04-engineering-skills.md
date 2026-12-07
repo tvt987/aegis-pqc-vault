@@ -35,8 +35,8 @@
 
 - **Lập trình GLSL & Dựng vật liệu PBR bằng thuật toán**:
   - Tự viết **5 shader GLSL chuyên biệt** (`LatticeCrystalRefractGLSL`, `SectionCutawayGLSL`, `ShorQuantumBeamGLSL`, `VolumetricFieldGLSL`, `GenevaVaultDomeGLSL`) và bộ sinh **28 texture PBR** (`proceduralPbrFoundry.ts`) cùng ánh sáng môi trường IBL tiền xử lý (`proceduralPmrem.ts`) hoàn toàn không phụ thuộc tài nguyên ảnh ngoài.
-- **Hoạt ảnh nhân vật 3D & Đạo diễn nghi thức không cấp phát rác (Zero-GC Animation)**:
-  - Thiết kế hệ thống 7 cụm thực thể sống (`livingVaultActors.ts`) điều phối bằng bộ tách trạng thái thuần túy (`vaultActivityDirector.ts`), sử dụng nội suy hàm mũ bất biến theo tốc độ khung hình (`1 - e^(-k * dt)`), gom vẽ bằng `InstancedMesh`, và kiểm tra tầm nhìn chính bằng 5 tia raycast (`checkHeroLineOfSight`).
+- **Hoạt ảnh cơ khí 3D & Đạo diễn nghi thức không cấp phát rác (Zero-GC Robotics Animation)**:
+  - Thiết kế hệ thống thực thể cơ khí & quang học hậu lượng tử (`livingVaultActors.ts`: cánh tay robot nạp lõi HSM titan giải IK 2 bậc, cặp tháp lăng kính quang học chặn Shor 2 trục, 4 khoang khóa quỹ đạo ML-KEM) điều phối bằng bộ tách trạng thái thuần túy (`vaultActivityDirector.ts`), sử dụng nội suy hàm mũ bất biến theo tốc độ khung hình (`1 - e^(-k * dt)`), gom vẽ bằng `InstancedMesh`, và kiểm tra tầm nhìn chính bằng 5 tia raycast (`checkHeroLineOfSight`).
 - **Kỹ thuật hiệu năng trình duyệt & Chống giật trên GPU phần mềm**:
   - Thiết kế `StudioStageRuntime` tích hợp WebGL2 `fenceSync`, phân tầng `high-gpu` / `balanced-swiftshader`, hạ độ phân giải thích ứng (`hwDprScale`), tạm dừng GPU 0% qua `IntersectionObserver` + `visibilitychange` + sự kiện `tvt:pause-bg-webgl`, và kiểm soát ranh giới tách bundle Rollup trên cả Windows và Linux.
 

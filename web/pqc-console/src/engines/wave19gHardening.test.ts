@@ -180,10 +180,17 @@ describe('Wave 19G Zero-Lag Hardening, Guided Tour & Procedural Web Audio Foley'
 
   it('validates 4-Stop Guided Cinematic Camera Tour C2 smoothstep math, spherical wraparound, & transitions', () => {
     expect(PQC_GUIDED_TOUR_STOPS).toHaveLength(4);
+    expect(PQC_GUIDED_TOUR_STOPS[0].id).toBe('HSM_ROBOTIC_TERMINAL');
+    expect(PQC_GUIDED_TOUR_STOPS[0].title.EN).toContain('Titanium HSM');
+    expect(PQC_GUIDED_TOUR_STOPS[0].title.EN).toContain('FIPS-203');
     const emojiRe = /\p{Extended_Pictographic}/u;
     for (const stop of PQC_GUIDED_TOUR_STOPS) {
       expect(stop.title.EN.length).toBeGreaterThan(5);
       expect(stop.title.VI.length).toBeGreaterThan(5);
+      expect(stop.title.EN.toLowerCase()).not.toContain('cryptographer');
+      expect(stop.caption.EN.toLowerCase()).not.toContain('cryptographer');
+      expect(stop.title.VI.toLowerCase()).not.toContain('chuyên gia');
+      expect(stop.caption.VI.toLowerCase()).not.toContain('chuyên gia');
       expect(stop.glideSec).toBeGreaterThan(0);
       expect(stop.dwellSec).toBeGreaterThan(0);
       expect(emojiRe.test(stop.title.EN)).toBe(false);

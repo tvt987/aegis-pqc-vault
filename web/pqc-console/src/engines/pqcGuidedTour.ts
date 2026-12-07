@@ -2,7 +2,7 @@ import type { Lang } from '../i18n/translations';
 import type { VaultCeremonyPhaseId } from './vaultActivityDirector';
 
 export type GuidedTourStopId =
-  | 'CRYPTOGRAPHER_CONSOLE'
+  | 'HSM_ROBOTIC_TERMINAL'
   | 'ML_KEM_ORRERY_CORE'
   | 'SHOR_SHIELD_BARRIER'
   | 'FULL_VAULT_OVERVIEW';
@@ -54,26 +54,26 @@ export interface GuidedTourAdvanceResult {
 
 export const PQC_GUIDED_TOUR_STOPS: readonly PqcGuidedTourStopSpec[] = [
   {
-    id: 'CRYPTOGRAPHER_CONSOLE',
+    id: 'HSM_ROBOTIC_TERMINAL',
     stopNumber: 1,
     code: '01',
     recommendedPhase: 'HSM_KEYGEN',
-    position: { x: 0.35, y: 2.65, z: 8.25 },
-    lookAt: { x: -1.65, y: 1.85, z: 2.05 },
+    position: { x: 0.45, y: 2.58, z: 8.15 },
+    lookAt: { x: -1.72, y: 1.68, z: 2.25 },
     glideSec: 1.35,
     dwellSec: 5.2,
     driftRadians: 0.055,
     title: {
-      EN: '01 Chief Cryptographer & HSM Console',
-      VI: '01 Chuyên Gia & Trạm HSM'
+      EN: '01 Titanium HSM Key-Insertion Arm & FIPS-203 Terminal',
+      VI: '01 Cánh Tay HSM Titan & Trạm FIPS-203'
     },
     shortLabel: {
-      EN: 'Cryptographer & HSM',
-      VI: 'Chuyên Gia & HSM'
+      EN: 'Titanium HSM Arm',
+      VI: 'Cánh Tay HSM Titan'
     },
     caption: {
-      EN: 'Chief cryptographer seats the titanium HSM key into the FIPS 203 terminal to seed ML-KEM-1024',
-      VI: 'Chuyên gia nạp khóa HSM titan vào trạm FIPS 203 để khởi tạo hạt giống ML-KEM-1024'
+      EN: 'Articulated titanium HSM manipulator seats cryptographic seed cartridges and pulses cyan-gold encapsulation rings into the lattice',
+      VI: 'Cánh tay robot HSM titan nạp lõi hạt giống mật mã và phóng vòng bao gói lam-vàng vào mạng lattice'
     }
   },
   {
@@ -87,16 +87,16 @@ export const PQC_GUIDED_TOUR_STOPS: readonly PqcGuidedTourStopSpec[] = [
     dwellSec: 5.2,
     driftRadians: 0.075,
     title: {
-      EN: '02 ML-KEM Lattice Orrery Core',
-      VI: '02 Lõi Lattice ML-KEM'
+      EN: '02 ML-KEM Lattice Core & Key Capsules',
+      VI: '02 Lõi Lattice ML-KEM & Khoang Khóa'
     },
     shortLabel: {
       EN: 'ML-KEM Lattice Core',
       VI: 'Lõi Lattice ML-KEM'
     },
     caption: {
-      EN: 'Refractive q=3329 Module-LWE crystal with 72 orthogonal basis nodes and cyan ML-DSA-87 sign rings',
-      VI: 'Tinh thể Module-LWE q=3329 khúc xạ cùng 72 nút lưới trực giao và vòng ký ML-DSA-87'
+      EN: 'Refractive q=3329 Module-LWE crystal with 72 basis nodes, cyan ML-DSA-87 verification rings, and orbiting ML-KEM key capsules',
+      VI: 'Tinh thể Module-LWE q=3329 khúc xạ cùng 72 nút lưới, vòng ký ML-DSA-87 và cụm khoang khóa quỹ đạo'
     }
   },
   {
@@ -104,22 +104,22 @@ export const PQC_GUIDED_TOUR_STOPS: readonly PqcGuidedTourStopSpec[] = [
     stopNumber: 3,
     code: '03',
     recommendedPhase: 'QUANTUM_ATTACK',
-    position: { x: 5.35, y: 4.65, z: 5.15 },
-    lookAt: { x: 1.35, y: 3.48, z: -0.05 },
+    position: { x: 5.55, y: 4.35, z: 5.45 },
+    lookAt: { x: 1.45, y: 2.85, z: -0.05 },
     glideSec: 2.1,
     dwellSec: 5.4,
     driftRadians: 0.06,
     title: {
-      EN: '03 Shor-Attack Quantum Shield Barrier',
-      VI: '03 Khiên Chặn Tấn Công Shor'
+      EN: '03 Shor-Attack Optical Deflector Prisms',
+      VI: '03 Tháp Lăng Kính Chặn Shor'
     },
     shortLabel: {
-      EN: 'Shor Shield Barrier',
-      VI: 'Khiên Chặn Shor'
+      EN: 'Deflector Prisms',
+      VI: 'Lăng Kính Chặn Shor'
     },
     caption: {
-      EN: 'Crimson Shor-QFT probe fires decryption lance against the unfolding emerald honeycomb lattice barrier',
-      VI: 'Đầu dò Shor-QFT đỏ phóng tia giải mã vào khiên lưới lục giác ngọc lục bảo đang bung sáng'
+      EN: 'Dual rim-mounted optical deflector prism turrets swivel to counter the crimson Shor-QFT lance alongside the emerald lattice shield',
+      VI: 'Cặp tháp lăng kính quang học trên vành hầm xoay góc triệt tiêu tia Shor đỏ cùng khiên lưới ngọc lục bảo'
     }
   },
   {
@@ -133,16 +133,16 @@ export const PQC_GUIDED_TOUR_STOPS: readonly PqcGuidedTourStopSpec[] = [
     dwellSec: 5.4,
     driftRadians: 0.05,
     title: {
-      EN: '04 Full PQC Vault Overview',
-      VI: '04 Toàn Cảnh Hầm PQC'
+      EN: '04 Full PQC Vault Overview & FIPS-204 Seal',
+      VI: '04 Toàn Cảnh Hầm PQC & Niêm Phong FIPS-204'
     },
     shortLabel: {
       EN: 'Full Vault Overview',
       VI: 'Toàn Cảnh Hầm PQC'
     },
     caption: {
-      EN: 'Complete Geneva atelier panorama crowned by the golden-emerald FIPS 203/204 zero-breach seal halo',
-      VI: 'Toàn cảnh xưởng Geneva với vầng hào quang niêm phong FIPS 203/204 không rò rỉ'
+      EN: 'Complete Geneva HSM atelier panorama with snapped emerald FIPS-204 prism seals, orbiting key capsules, and zero-breach halo',
+      VI: 'Toàn cảnh xưởng HSM Geneva với niêm phong lăng kính FIPS-204, khoang khóa quỹ đạo và hào quang không rò rỉ'
     }
   }
 ];
