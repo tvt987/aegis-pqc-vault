@@ -13,7 +13,18 @@ import {
   VaultCeremonyPhaseId,
   getVaultCeremonyPhaseSpec
 } from '../engines/vaultActivityDirector';
+import {
+  GuidedTourStopId,
+  PQC_GUIDED_TOUR_STOPS,
+  getGuidedTourStop
+} from '../engines/pqcGuidedTour';
 import type { Lang } from '../i18n/translations';
+
+export interface GuidedTourCommand {
+  readonly active: boolean;
+  readonly stopIndex: number;
+  readonly seq: number;
+}
 
 export interface VaultOrreryStage3DProps {
   lang: Lang;
@@ -35,6 +46,10 @@ export interface VaultOrreryStage3DProps {
   mssBytes: number;
   quantumCoreSvpBits: number;
   cameraResetTick: number;
+  tourActive: boolean;
+  tourStopIndex: number;
+  tourCommand: GuidedTourCommand;
+  soundEnabled: boolean;
   labels: {
     camHero: string;
     camMacro: string;
@@ -52,6 +67,10 @@ export interface VaultOrreryStage3DProps {
     ceremonyTitle: string;
     autoCycleOn: string;
     autoCycleOff: string;
+    tourStart: string;
+    tourStop: string;
+    soundOff: string;
+    soundOn: string;
   };
   onCameraPresetChange: (preset: VaultCameraPreset) => void;
   onLightingModeToggle: () => void;
@@ -59,6 +78,10 @@ export interface VaultOrreryStage3DProps {
   onPickTarget: (targetId: VaultPickTargetId) => void;
   onSelectCeremonyPhase: (phaseId: VaultCeremonyPhaseId) => void;
   onToggleCeremonyAutoCycle: () => void;
+  onToggleTour: () => void;
+  onSelectTourStop: (stopIndex: number) => void;
+  onTourStateChange: (active: boolean, stopIndex: number, stopId: GuidedTourStopId) => void;
+  onToggleSound: () => void;
 }
 
 export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
@@ -81,17 +104,26 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
   mssBytes,
   quantumCoreSvpBits,
   cameraResetTick,
+  tourActive,
+  tourStopIndex,
+  tourCommand,
+  soundEnabled,
   labels,
   onCameraPresetChange,
   onLightingModeToggle,
   onTogglePause,
   onPickTarget,
   onSelectCeremonyPhase,
-  onToggleCeremonyAutoCycle
+  onToggleCeremonyAutoCycle,
+  onToggleTour,
+  onSelectTourStop,
+  onTourStateChange,
+  onToggleSound
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<VaultOrreryController | null>(null);
   const fpsRef = useRef<HTMLSpanElement | null>(null);
+  const lastHandledTourSeqRef = useRef<number>(0);
 
   const calloutRef = useRef<HTMLDivElement | null>(null);
   const calloutTitleRef = useRef<HTMLDivElement | null>(null);
@@ -99,6 +131,8 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
   const calloutBadgeRef = useRef<HTMLSpanElement | null>(null);
   const onPickRef = useRef(onPickTarget);
   onPickRef.current = onPickTarget;
+  const onTourStateRef = useRef(onTourStateChange);
+  onTourStateRef.current = onTourStateChange;
 
   const initialStateRef = useRef<VaultSceneState>({
     suiteId,
@@ -154,7 +188,9 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
           : `${fpsClamped} FPS · ${cpuMs.toFixed(1)}ms | ${suffix}`;
       },
       onHoverChange: updateCalloutDom,
-      onPickTarget: (targetId) => onPickRef.current(targetId)
+      onPickTarget: (targetId) => onPickRef.current(targetId),
+      onTourStateChange: (active, stopIndex, stopId) =>
+        onTourStateRef.current(active, stopIndex, stopId)
     });
     controllerRef.current = ctrl;
 
@@ -212,10 +248,25 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
     }
   }, [cameraResetTick]);
 
+  useEffect(() => {
+    if (tourCommand.seq <= lastHandledTourSeqRef.current) return;
+    lastHandledTourSeqRef.current = tourCommand.seq;
+    const ctrl = controllerRef.current;
+    if (!ctrl) return;
+    if (!tourCommand.active) {
+      ctrl.cancelTour();
+    } else if (tourActive) {
+      ctrl.jumpToTourStop(tourCommand.stopIndex);
+    } else {
+      ctrl.startTour(tourCommand.stopIndex);
+    }
+  }, [tourCommand, tourActive]);
+
   const effectiveShor = shorAttackActive || ceremonyPhase === 'QUANTUM_ATTACK';
   const isBreached = effectiveShor && !isQuantumSafe;
   const isDusk = lightingMode === 'VAULT_DUSK';
   const activePhaseSpec = getVaultCeremonyPhaseSpec(ceremonyPhase);
+  const activeTourStop = getGuidedTourStop(tourStopIndex);
 
   const statusText = isBreached
     ? labels.statusBreach
@@ -263,6 +314,38 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
           <span className={`ceremony-dot ${activePhaseSpec.accent}`} aria-hidden="true" />
           <span className="ceremony-telemetry-code">{activePhaseSpec.telemetryCode}</span>
         </div>
+
+        {tourActive && (
+          <div
+            className="stage-tour-banner"
+            data-testid="guided-tour-banner"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="stage-tour-banner-head">
+              <span className="stage-tour-title">{activeTourStop.title[lang]}</span>
+              <span className="stage-tour-count mono">
+                {activeTourStop.code}/0{PQC_GUIDED_TOUR_STOPS.length}
+              </span>
+            </div>
+            <p className="stage-tour-caption">{activeTourStop.caption[lang]}</p>
+            <div className="stage-tour-stops" role="group" aria-label="Guided Tour Stops">
+              {PQC_GUIDED_TOUR_STOPS.map((stop, idx) => (
+                <button
+                  key={stop.id}
+                  type="button"
+                  data-testid={`guided-tour-stop-${idx}`}
+                  aria-pressed={idx === tourStopIndex}
+                  title={stop.title[lang]}
+                  className={`hud-btn tour-stop-chip ${idx === tourStopIndex ? 'active' : ''}`}
+                  onClick={() => onSelectTourStop(idx)}
+                >
+                  {stop.code}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="stage-hud-top-right">
@@ -278,7 +361,7 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
             <button
               key={presetId}
               type="button"
-              className={`hud-btn ${cameraPreset === presetId ? 'active' : ''}`}
+              className={`hud-btn ${!tourActive && cameraPreset === presetId ? 'active' : ''}`}
               onClick={() => onCameraPresetChange(presetId)}
             >
               {text}
@@ -287,6 +370,76 @@ export const VaultOrreryStage3D: React.FC<VaultOrreryStage3DProps> = ({
         </div>
 
         <div className="stage-pill-group">
+          <button
+            type="button"
+            data-testid="guided-tour-btn"
+            aria-pressed={tourActive}
+            title={tourActive ? labels.tourStop : labels.tourStart}
+            className={`hud-btn hud-pill-icon ${tourActive ? 'active-tour' : ''}`}
+            onClick={onToggleTour}
+          >
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="3.5" cy="12" r="2" />
+              <circle cx="12.5" cy="4" r="2" />
+              <path d="M5.2 10.6C7 8.5 9 7.5 10.8 5.4" />
+            </svg>
+            <span>{tourActive ? labels.tourStop : labels.tourStart}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="sound-foley-btn"
+            aria-pressed={soundEnabled}
+            title={soundEnabled ? labels.soundOn : labels.soundOff}
+            className={`hud-btn hud-pill-icon ${soundEnabled ? 'active-sound' : ''}`}
+            onClick={onToggleSound}
+          >
+            {soundEnabled ? (
+              <svg
+                width="11"
+                height="11"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.65"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2.5 6.2h2.7l3.3-2.7v9l-3.3-2.7H2.5z" />
+                <path d="M11 5.6a3.5 3.5 0 0 1 0 4.8" />
+                <path d="M13 3.8a6 6 0 0 1 0 8.4" />
+              </svg>
+            ) : (
+              <svg
+                width="11"
+                height="11"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.65"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2.5 6.2h2.7l3.3-2.7v9l-3.3-2.7H2.5z" />
+                <path d="M11 6l3 4" />
+                <path d="M14 6l-3 4" />
+              </svg>
+            )}
+            <span>{soundEnabled ? labels.soundOn : labels.soundOff}</span>
+          </button>
+
           <button
             type="button"
             data-testid="lighting-mode-btn"

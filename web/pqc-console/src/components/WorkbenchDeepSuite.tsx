@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { startTransition, useDeferredValue, useMemo } from 'react';
 import {
   NIST_FIPS_PRIMITIVES,
   TLS_SUITE_LIST,
@@ -82,28 +82,42 @@ export const WorkbenchDeepSuite: React.FC<WorkbenchDeepSuiteProps> = ({
   const copy = UI_COPY[lang];
   const modLabels = MODULE_LABELS[lang];
 
+  const deferredSuiteId = useDeferredValue(suiteId);
+  const deferredMtuBytes = useDeferredValue(mtuBytes);
+  const deferredCertChainLength = useDeferredValue(certChainLength);
+  const deferredNetworkRttMs = useDeferredValue(networkRttMs);
+  const deferredIsIpv6 = useDeferredValue(isIpv6);
+  const deferredShelfLifeYears = useDeferredValue(shelfLifeYears);
+  const deferredMigrationYears = useDeferredValue(migrationYears);
+  const deferredCrqcHorizonYears = useDeferredValue(crqcHorizonYears);
+
   const handshakeResult = useMemo(
     () =>
       analyzeHandshake({
-        suiteId,
-        mtuBytes,
-        certChainLength,
-        networkRttMs,
-        isIpv6
+        suiteId: deferredSuiteId,
+        mtuBytes: deferredMtuBytes,
+        certChainLength: deferredCertChainLength,
+        networkRttMs: deferredNetworkRttMs,
+        isIpv6: deferredIsIpv6
       }),
-    [suiteId, mtuBytes, certChainLength, networkRttMs, isIpv6]
+    [deferredSuiteId, deferredMtuBytes, deferredCertChainLength, deferredNetworkRttMs, deferredIsIpv6]
   );
 
   const moscaResult = useMemo(
     () =>
       evaluateMoscaRisk({
-        dataShelfLifeYears: shelfLifeYears,
-        migrationDurationYears: migrationYears,
-        quantumCrqcHorizonYears: crqcHorizonYears,
+        dataShelfLifeYears: deferredShelfLifeYears,
+        migrationDurationYears: deferredMigrationYears,
+        quantumCrqcHorizonYears: deferredCrqcHorizonYears,
         isQuantumSafeSuite: handshakeResult.isQuantumSafe,
         baseYear: 2026
       }),
-    [shelfLifeYears, migrationYears, crqcHorizonYears, handshakeResult.isQuantumSafe]
+    [
+      deferredShelfLifeYears,
+      deferredMigrationYears,
+      deferredCrqcHorizonYears,
+      handshakeResult.isQuantumSafe
+    ]
   );
 
   return (
@@ -140,7 +154,7 @@ export const WorkbenchDeepSuite: React.FC<WorkbenchDeepSuiteProps> = ({
               aria-selected={activeModule === modId}
               data-testid={`deep-tab-${modId.toLowerCase()}`}
               className={`deep-tab-btn ${activeModule === modId ? 'active' : ''}`}
-              onClick={() => setActiveModule(modId)}
+              onClick={() => startTransition(() => setActiveModule(modId))}
             >
               {modLabels[modId]}
             </button>

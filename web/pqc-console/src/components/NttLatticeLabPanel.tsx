@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { startTransition, useDeferredValue, useMemo, useState } from 'react';
 import {
   NTT_MODULUS_Q,
   NTT_PRIMITIVE_ROOT_ZETA,
@@ -33,12 +33,14 @@ function buildPresetPolys(preset: NttPresetId, seedOffset: number): { a: number[
 export const NttLatticeLabPanel: React.FC<{ lang: Lang }> = ({ lang }) => {
   const [preset, setPreset] = useState<NttPresetId>('DENSE_256');
   const [seedOffset, setSeedOffset] = useState<number>(0);
+  const deferredPreset = useDeferredValue(preset);
+  const deferredSeedOffset = useDeferredValue(seedOffset);
   const isVi = lang === 'VI';
 
   const nttResult = useMemo(() => {
-    const { a, b } = buildPresetPolys(preset, seedOffset);
+    const { a, b } = buildPresetPolys(deferredPreset, deferredSeedOffset);
     return multiplyAndVerifyNtt(a, b);
-  }, [preset, seedOffset]);
+  }, [deferredPreset, deferredSeedOffset]);
 
   return (
     <div>
@@ -89,8 +91,10 @@ export const NttLatticeLabPanel: React.FC<{ lang: Lang }> = ({ lang }) => {
                 type="button"
                 className={`btn sm ${preset === 'DENSE_256' ? 'active-toggle' : ''}`}
                 onClick={() => {
-                  setPreset('DENSE_256');
-                  setSeedOffset(0);
+                  startTransition(() => {
+                    setPreset('DENSE_256');
+                    setSeedOffset(0);
+                  });
                 }}
               >
                 {isVi ? 'Đa Thức Đầy 256' : 'Dense 256-Coeff'}
@@ -99,8 +103,10 @@ export const NttLatticeLabPanel: React.FC<{ lang: Lang }> = ({ lang }) => {
                 type="button"
                 className={`btn sm ${preset === 'SPARSE_PRIMES' ? 'active-toggle' : ''}`}
                 onClick={() => {
-                  setPreset('SPARSE_PRIMES');
-                  setSeedOffset(0);
+                  startTransition(() => {
+                    setPreset('SPARSE_PRIMES');
+                    setSeedOffset(0);
+                  });
                 }}
               >
                 {isVi ? 'Số Nguyên Tố Thưa' : 'Sparse Primes'}
@@ -109,8 +115,10 @@ export const NttLatticeLabPanel: React.FC<{ lang: Lang }> = ({ lang }) => {
                 type="button"
                 className={`btn sm ${preset === 'NEGACYCLIC_WRAP' ? 'active-toggle' : ''}`}
                 onClick={() => {
-                  setPreset('NEGACYCLIC_WRAP');
-                  setSeedOffset(0);
+                  startTransition(() => {
+                    setPreset('NEGACYCLIC_WRAP');
+                    setSeedOffset(0);
+                  });
                 }}
               >
                 X^255 * X = -1

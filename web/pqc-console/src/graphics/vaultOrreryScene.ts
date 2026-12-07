@@ -18,6 +18,17 @@ import {
 import { StudioStageRuntime, dampFactor, dampValue } from './studioStageRuntime';
 import { createLivingVaultActors } from './livingVaultActors';
 import type { VaultCeremonyPhaseId } from '../engines/vaultActivityDirector';
+import {
+  GuidedTourStopId,
+  PqcGuidedTourState,
+  advanceGuidedTourState,
+  cancelGuidedTour,
+  createIdleGuidedTourState,
+  evaluateGuidedTourPoseInto,
+  getGuidedTourStop,
+  jumpToGuidedTourStop,
+  startGuidedTour
+} from '../engines/pqcGuidedTour';
 
 export type VaultCameraPreset = 'HERO' | 'LATTICE_MACRO' | 'HSM_CUTAWAY' | 'TOP_GIMBAL';
 export type VaultPickTargetId = 'ml-kem-core' | 'rsa-ring' | 'hsm-housing' | 'celestial-gimbal';
@@ -82,6 +93,9 @@ export interface VaultOrreryController {
   syncStateToScene(next: VaultSceneState): void;
   nudgeZoom(deltaSteps: number): void;
   resetOrbit(): void;
+  startTour(startStopIndex?: number): void;
+  jumpToTourStop(stopIndex: number): void;
+  cancelTour(): void;
   dispose(): void;
 }
 
@@ -91,8 +105,9 @@ export function mountVaultOrreryScene(options: {
   onHudTick?: (fpsClamped: number, cpuMs: number, tier: 'high-gpu' | 'balanced-swiftshader') => void;
   onHoverChange?: (callout: HoverCalloutDisplay | null) => void;
   onPickTarget?: (targetId: VaultPickTargetId) => void;
+  onTourStateChange?: (active: boolean, stopIndex: number, stopId: GuidedTourStopId) => void;
 }): VaultOrreryController {
-  const { container, onHudTick, onHoverChange, onPickTarget } = options;
+  const { container, onHudTick, onHoverChange, onPickTarget, onTourStateChange } = options;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 16 / 10, 0.1, 120);
@@ -829,6 +844,17 @@ export function mountVaultOrreryScene(options: {
 
   const currentCamPos = CAMERA_PRESETS[state.cameraPreset].pos.clone();
   const currentLookAt = CAMERA_PRESETS[state.cameraPreset].lookAt.clone();
+  let tourState: PqcGuidedTourState = createIdleGuidedTourState();
+  let lastTourWallMs = 0;
+
+  const cancelTourInternal = (notify = true): void => {
+    if (!tourState.active) return;
+    tourState = cancelGuidedTour(tourState);
+    if (notify) {
+      const stop = getGuidedTourStop(tourState.stopIndex);
+      onTourStateChange?.(false, tourState.stopIndex, stop.id);
+    }
+  };
 
   const pickables: THREE.Object3D[] = [
     crystalMesh,
@@ -845,8 +871,12 @@ export function mountVaultOrreryScene(options: {
   const colDarkRed = new THREE.Color('#7f1d1d');
   const colEmerald = new THREE.Color('#047857');
   const colEmeraldBright = new THREE.Color('#10b981');
+  const colTeal = new THREE.Color('#0d9488');
   const colPrussian = new THREE.Color('#1e3a5f');
+  const colFlowPrussian = new THREE.Color('#1e4b82');
   const colGold = new THREE.Color('#d4af5f');
+  const colGoldAccent = new THREE.Color('#e5b858');
+  const colRose = new THREE.Color('#fb7185');
   const colBronzeBase = new THREE.Color('#c88c52');
   const colBronzeEmissive = new THREE.Color('#281406');
   const colShardCrimson = new THREE.Color('#991b1b');
@@ -1009,6 +1039,9 @@ export function mountVaultOrreryScene(options: {
       dragDistancePx += Math.hypot(dx, dy);
       prevX = e.clientX;
       prevY = e.clientY;
+      if (dragDistancePx >= 4 && tourState.active) {
+        cancelTourInternal(true);
+      }
       orbitYawOffset += dx * 0.0075;
       orbitPitchOffset = Math.max(-0.48, Math.min(0.58, orbitPitchOffset + dy * 0.0055));
       return;
@@ -1049,6 +1082,9 @@ export function mountVaultOrreryScene(options: {
       return;
     }
     e.preventDefault();
+    if (tourState.active) {
+      cancelTourInternal(true);
+    }
     const step = e.deltaY > 0 ? 0.09 : -0.09;
     zoomScale = Math.max(0.62, Math.min(1.55, zoomScale + step));
   };
@@ -1090,19 +1126,34 @@ export function mountVaultOrreryScene(options: {
     const targetFracture = effectiveShorActive ? 0.52 + qInt * 0.72 : 0;
     fractureFactor = dampValue(fractureFactor, targetFracture, 5.5, dt);
 
-    const goal = CAMERA_PRESETS[state.cameraPreset];
-    scratch.vec3A.copy(goal.pos).sub(goal.lookAt).multiplyScalar(zoomScale);
-    const cosY = Math.cos(orbitYawOffset);
-    const sinY = Math.sin(orbitYawOffset);
-    const rx = scratch.vec3A.x * cosY - scratch.vec3A.z * sinY;
-    const rz = scratch.vec3A.x * sinY + scratch.vec3A.z * cosY;
-    const ry = Math.max(0.85, scratch.vec3A.y + orbitPitchOffset * 4.2);
-    scratch.vec3B.set(goal.lookAt.x + rx, goal.lookAt.y + ry, goal.lookAt.z + rz);
+    const nowWallMs = performance.now();
+    const rawWallDt = lastTourWallMs > 0 ? (nowWallMs - lastTourWallMs) * 0.001 : dt;
+    lastTourWallMs = nowWallMs;
 
-    currentCamPos.lerp(scratch.vec3B, camAlpha);
-    currentLookAt.lerp(goal.lookAt, camAlpha);
-    camera.position.copy(currentCamPos);
-    camera.lookAt(currentLookAt);
+    if (tourState.active) {
+      const advanced = advanceGuidedTourState(tourState, rawWallDt, state.paused);
+      tourState = advanced.state;
+      if (advanced.stopChanged) {
+        onTourStateChange?.(true, tourState.stopIndex, advanced.activeStop.id);
+      }
+      evaluateGuidedTourPoseInto(tourState, currentCamPos, currentLookAt, reducedMotion);
+      camera.position.copy(currentCamPos);
+      camera.lookAt(currentLookAt);
+    } else {
+      const goal = CAMERA_PRESETS[state.cameraPreset];
+      scratch.vec3A.copy(goal.pos).sub(goal.lookAt).multiplyScalar(zoomScale);
+      const cosY = Math.cos(orbitYawOffset);
+      const sinY = Math.sin(orbitYawOffset);
+      const rx = scratch.vec3A.x * cosY - scratch.vec3A.z * sinY;
+      const rz = scratch.vec3A.x * sinY + scratch.vec3A.z * cosY;
+      const ry = Math.max(0.85, scratch.vec3A.y + orbitPitchOffset * 4.2);
+      scratch.vec3B.set(goal.lookAt.x + rx, goal.lookAt.y + ry, goal.lookAt.z + rz);
+
+      currentCamPos.lerp(scratch.vec3B, camAlpha);
+      currentLookAt.lerp(goal.lookAt, camAlpha);
+      camera.position.copy(currentCamPos);
+      camera.lookAt(currentLookAt);
+    }
 
     domeMat.uniforms.uDuskFactor.value = duskBlend;
     domeMat.uniforms.uShorIntensity.value = shorBlend * (0.45 + qInt * 0.55);
@@ -1236,11 +1287,11 @@ export function mountVaultOrreryScene(options: {
     encapsGroup.visible = state.encapsFlowActive;
     encapsFlowMat.uniforms.uTime.value = t;
     encapsFlowMat.uniforms.uFlowSpeed.value = coreBreached ? 1.4 : 0.82;
-    (encapsFlowMat.uniforms.uPrimaryColor.value as THREE.Color).set(
-      coreBreached ? '#dc2626' : state.isQuantumSafe ? '#0d9488' : '#1e4b82'
+    (encapsFlowMat.uniforms.uPrimaryColor.value as THREE.Color).copy(
+      coreBreached ? colRed : state.isQuantumSafe ? colTeal : colFlowPrussian
     );
-    (encapsFlowMat.uniforms.uAccentColor.value as THREE.Color).set(
-      coreBreached ? '#fb7185' : '#e5b858'
+    (encapsFlowMat.uniforms.uAccentColor.value as THREE.Color).copy(
+      coreBreached ? colRose : colGoldAccent
     );
 
     if (state.encapsFlowActive) {
@@ -1278,14 +1329,42 @@ export function mountVaultOrreryScene(options: {
       applyDiscreteSceneSync(prev, state);
     },
     nudgeZoom(deltaSteps: number): void {
+      if (tourState.active) {
+        cancelTourInternal(true);
+      }
       zoomScale = Math.max(0.62, Math.min(1.55, zoomScale + deltaSteps * 0.12));
     },
     resetOrbit(): void {
+      if (tourState.active) {
+        cancelTourInternal(true);
+      }
       orbitYawOffset = 0;
       orbitPitchOffset = 0;
       zoomScale = 1.0;
     },
+    startTour(startStopIndex = 0): void {
+      orbitYawOffset = 0;
+      orbitPitchOffset = 0;
+      zoomScale = 1.0;
+      lastTourWallMs = performance.now();
+      tourState = startGuidedTour(currentCamPos, currentLookAt, startStopIndex);
+      const stop = getGuidedTourStop(tourState.stopIndex);
+      onTourStateChange?.(true, tourState.stopIndex, stop.id);
+    },
+    jumpToTourStop(stopIndex: number): void {
+      orbitYawOffset = 0;
+      orbitPitchOffset = 0;
+      zoomScale = 1.0;
+      lastTourWallMs = performance.now();
+      tourState = jumpToGuidedTourStop(tourState, stopIndex, currentCamPos, currentLookAt);
+      const stop = getGuidedTourStop(tourState.stopIndex);
+      onTourStateChange?.(true, tourState.stopIndex, stop.id);
+    },
+    cancelTour(): void {
+      cancelTourInternal(true);
+    },
     dispose(): void {
+      cancelTourInternal(false);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointerenter', onPointerEnter);
       canvas.removeEventListener('pointerleave', onPointerLeave);

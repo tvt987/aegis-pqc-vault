@@ -27,16 +27,26 @@ declare global {
 
 export interface RenderTierProfile {
   readonly tier: RenderTier;
+  readonly isIntegratedGpu: boolean;
   readonly rendererString: string;
   readonly vendorString: string;
   readonly maxDpr: number;
   readonly shadowMapSize: number;
+  readonly shadowMapType: THREE.ShadowMapType;
   readonly minFrameIntervalMs: number;
   readonly shadowAutoUpdate: boolean;
+  readonly allowLazyPostProcessing: boolean;
 }
 
 const SOFTWARE_GPU_PATTERN =
   /swiftshader|llvmpipe|softpipe|mesa\s+offscreen|microsoft\s+basic\s+render|virtualbox|vmware|swrast/i;
+
+const INTEGRATED_GPU_PATTERN =
+  /intel|uhd|iris|radeon\s+graphics|radeon\(tm\)\s+vega|vega\s+\d|mali|adreno|powervr/i;
+
+export function canEnableLazyPostProcessing(profile: RenderTierProfile): boolean {
+  return profile.tier === 'high-gpu' && !profile.isIntegratedGpu && profile.allowLazyPostProcessing;
+}
 
 export function detectRenderTier(
   gl: WebGLRenderingContext | WebGL2RenderingContext | null
@@ -71,23 +81,45 @@ export function detectRenderTier(
   if (isSoftware) {
     return {
       tier: 'balanced-swiftshader',
+      isIntegratedGpu: false,
       rendererString,
       vendorString,
       maxDpr: 1.0, // Rule 9: sharp edges on SW without oversampling
       shadowMapSize: 512,
+      shadowMapType: THREE.BasicShadowMap,
       minFrameIntervalMs: 140,
-      shadowAutoUpdate: false
+      shadowAutoUpdate: false,
+      allowLazyPostProcessing: false
+    };
+  }
+
+  const isIntegratedGpu = INTEGRATED_GPU_PATTERN.test(rendererString);
+  if (isIntegratedGpu) {
+    return {
+      tier: 'high-gpu',
+      isIntegratedGpu: true,
+      rendererString,
+      vendorString,
+      maxDpr: 1.25,
+      shadowMapSize: 512,
+      shadowMapType: THREE.PCFShadowMap,
+      minFrameIntervalMs: 0,
+      shadowAutoUpdate: false,
+      allowLazyPostProcessing: false
     };
   }
 
   return {
     tier: 'high-gpu',
+    isIntegratedGpu: false,
     rendererString,
     vendorString,
-    maxDpr: 2.0,
-    shadowMapSize: 2048,
+    maxDpr: 1.5,
+    shadowMapSize: 1024, // Wave 19G: clamped <= 1024 on discrete GPU (down from 2048)
+    shadowMapType: THREE.PCFSoftShadowMap,
     minFrameIntervalMs: 0,
-    shadowAutoUpdate: true
+    shadowAutoUpdate: true,
+    allowLazyPostProcessing: true
   };
 }
 
@@ -316,12 +348,10 @@ export class StudioStageRuntime {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.shadowMap.type =
       this.tierProfile.tier === 'balanced-swiftshader'
-        ? THREE.PCFShadowMap
-        : THREE.PCFSoftShadowMap;
+        ? THREE.BasicShadowMap
+        : this.tierProfile.shadowMapType;
     this.renderer.shadowMap.autoUpdate = this.tierProfile.shadowAutoUpdate;
     this.renderer.shadowMap.needsUpdate = true;
 
@@ -447,7 +477,13 @@ export class StudioStageRuntime {
     }
 
     if (typeof ResizeObserver !== 'undefined') {
-      this.resizeObserver = new ResizeObserver(() => this.resize());
+      this.resizeObserver = new ResizeObserver(() => {
+        if (this.isDisposed || this.resizeRafId !== null) return;
+        this.resizeRafId = window.requestAnimationFrame(() => {
+          this.resizeRafId = null;
+          this.resize();
+        });
+      });
       this.resizeObserver.observe(this.container);
     }
 

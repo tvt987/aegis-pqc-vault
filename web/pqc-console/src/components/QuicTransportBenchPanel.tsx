@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { benchmarkQuicVsTcp } from '../engines/pqcEngine';
 import { Lang, UI_COPY } from '../i18n/translations';
 
@@ -20,17 +20,29 @@ export const QuicTransportBenchPanel: React.FC<QuicTransportBenchPanelProps> = (
   const [quicAddressValidated, setQuicAddressValidated] = useState<boolean>(false);
   const [enableQuic0Rtt, setEnableQuic0Rtt] = useState<boolean>(false);
 
+  const deferredBaseRttMs = useDeferredValue(baseRttMs);
+  const deferredPacketLossPct = useDeferredValue(packetLossPct);
+  const deferredMtuBytes = useDeferredValue(mtuBytes);
+  const deferredCertChainLength = useDeferredValue(certChainLength);
+
   const bench = useMemo(
     () =>
       benchmarkQuicVsTcp({
-        baseRttMs,
-        packetLossPct,
-        certChainLength,
-        mtuBytes,
+        baseRttMs: deferredBaseRttMs,
+        packetLossPct: deferredPacketLossPct,
+        certChainLength: deferredCertChainLength,
+        mtuBytes: deferredMtuBytes,
         quicAddressValidated,
         enableQuic0Rtt
       }),
-    [baseRttMs, packetLossPct, certChainLength, mtuBytes, quicAddressValidated, enableQuic0Rtt]
+    [
+      deferredBaseRttMs,
+      deferredPacketLossPct,
+      deferredCertChainLength,
+      deferredMtuBytes,
+      quicAddressValidated,
+      enableQuic0Rtt
+    ]
   );
 
   // SVG P50/P95/P99 Curve Geometry

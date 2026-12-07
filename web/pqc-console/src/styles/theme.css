@@ -447,6 +447,24 @@ textarea {
   color: #fdf6e3;
 }
 
+.hud-btn.hud-pill-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud-btn.active-tour {
+  background: var(--prussian);
+  border-color: var(--gold-accent);
+  color: #fdf6e3;
+}
+
+.hud-btn.active-sound {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #ffffff;
+}
+
 .hero-stage-shell.is-dusk .hud-btn {
   background: rgba(13, 25, 45, 0.88);
   border-color: #395b88;
@@ -457,6 +475,18 @@ textarea {
   background: #d4af5f;
   border-color: #f1d38c;
   color: #0d1c33;
+}
+
+.hero-stage-shell.is-dusk .hud-btn.active-tour {
+  background: #1a3b69;
+  border-color: #f1d38c;
+  color: #fdf6e3;
+}
+
+.hero-stage-shell.is-dusk .hud-btn.active-sound {
+  background: #059669;
+  border-color: #34d399;
+  color: #ffffff;
 }
 
 .hud-btn.icon-btn {
@@ -553,6 +583,82 @@ textarea {
   background: rgba(11, 21, 38, 0.88);
   border-color: #365682;
   color: #e8eff8;
+}
+
+/* Wave 19G Guided Cinematic Camera Tour Banner (Zero GPU blur readback) */
+.stage-tour-banner {
+  pointer-events: auto;
+  width: 288px;
+  max-width: calc(100vw - 40px);
+  padding: 7px 9px;
+  background: rgba(251, 249, 244, 0.94);
+  border: 1px solid var(--prussian);
+  border-left: 3px solid var(--gold-accent);
+  color: var(--ink-primary);
+}
+
+.hero-stage-shell.is-dusk .stage-tour-banner {
+  background: rgba(11, 21, 38, 0.91);
+  border-color: #466996;
+  border-left-color: #f1d38c;
+  color: #eef3fa;
+}
+
+.stage-tour-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stage-tour-title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--prussian);
+}
+
+.hero-stage-shell.is-dusk .stage-tour-title {
+  color: #f5dfa6;
+}
+
+.stage-tour-count {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border: 1px solid var(--gold-border);
+  background: var(--gold-soft);
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+.hero-stage-shell.is-dusk .stage-tour-count {
+  background: rgba(212, 175, 95, 0.16);
+  border-color: #d4af5f;
+  color: #f5dfa6;
+}
+
+.stage-tour-caption {
+  margin: 4px 0 6px;
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--ink-secondary);
+}
+
+.hero-stage-shell.is-dusk .stage-tour-caption {
+  color: #c5d6ec;
+}
+
+.stage-tour-stops {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tour-stop-chip {
+  padding: 2px 7px;
+  font-size: 9px;
 }
 
 .ceremony-dot {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useDeferredValue, useMemo } from 'react';
 import {
   HandshakeAnalysisResult,
   MoscaRiskResult,
@@ -37,14 +37,23 @@ export const HandshakeMoscaChart: React.FC<HandshakeMoscaChartProps> = ({
   lang
 }) => {
   const copy = UI_COPY[lang];
-  const comparisons: HandshakeAnalysisResult[] = TLS_SUITE_LIST.map((s) =>
-    analyzeHandshake({
-      suiteId: s.suiteId,
-      mtuBytes,
-      certChainLength,
-      networkRttMs,
-      isIpv6
-    })
+  const deferredMtu = useDeferredValue(mtuBytes);
+  const deferredChain = useDeferredValue(certChainLength);
+  const deferredRtt = useDeferredValue(networkRttMs);
+  const deferredIpv6 = useDeferredValue(isIpv6);
+
+  const comparisons: HandshakeAnalysisResult[] = useMemo(
+    () =>
+      TLS_SUITE_LIST.map((s) =>
+        analyzeHandshake({
+          suiteId: s.suiteId,
+          mtuBytes: deferredMtu,
+          certChainLength: deferredChain,
+          networkRttMs: deferredRtt,
+          isIpv6: deferredIpv6
+        })
+      ),
+    [deferredMtu, deferredChain, deferredRtt, deferredIpv6]
   );
 
   const maxBytes = Math.max(...comparisons.map((c) => c.totalHandshakeBytes), 16000);

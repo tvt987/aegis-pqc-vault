@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { startTransition, useDeferredValue, useMemo, useState } from 'react';
 import {
   HandshakeAnalysisResult,
   KmsKekProfileId,
@@ -52,36 +52,55 @@ export const WorkbenchTabCnsaKms: React.FC<WorkbenchTabCnsaKmsProps> = ({
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
   const [tamperAuditSeq, setTamperAuditSeq] = useState<number | null>(null);
 
+  const deferredEvaluationYear = useDeferredValue(evaluationYear);
+  const deferredSwSigningPct = useDeferredValue(swSigningPct);
+  const deferredEdgeTlsPct = useDeferredValue(edgeTlsPct);
+  const deferredNetVpnPct = useDeferredValue(netVpnPct);
+  const deferredOsKmsPct = useDeferredValue(osKmsPct);
+  const deferredSymAes256Pct = useDeferredValue(symAes256Pct);
+  const deferredVaultedSecretsMillions = useDeferredValue(vaultedSecretsMillions);
+  const deferredHsmNodes = useDeferredValue(hsmNodes);
+  const deferredBatchSize = useDeferredValue(batchSize);
+  const deferredCpuBudgetPct = useDeferredValue(cpuBudgetPct);
+  const deferredSoakHours = useDeferredValue(soakHours);
+
   const cnsaResult = useMemo(
     () =>
       evaluateCnsaCompliance({
-        evaluationYear,
-        softwareSigningCoveragePct: swSigningPct,
-        edgeTlsPqcCoveragePct: edgeTlsPct,
-        networkingVpnPqcCoveragePct: netVpnPct,
-        osKmsPqcCoveragePct: osKmsPct,
-        symmetricAes256CoveragePct: symAes256Pct
+        evaluationYear: deferredEvaluationYear,
+        softwareSigningCoveragePct: deferredSwSigningPct,
+        edgeTlsPqcCoveragePct: deferredEdgeTlsPct,
+        networkingVpnPqcCoveragePct: deferredNetVpnPct,
+        osKmsPqcCoveragePct: deferredOsKmsPct,
+        symmetricAes256CoveragePct: deferredSymAes256Pct
       }),
-    [evaluationYear, swSigningPct, edgeTlsPct, netVpnPct, osKmsPct, symAes256Pct]
+    [
+      deferredEvaluationYear,
+      deferredSwSigningPct,
+      deferredEdgeTlsPct,
+      deferredNetVpnPct,
+      deferredOsKmsPct,
+      deferredSymAes256Pct
+    ]
   );
 
   const kmsRequest = useMemo(
     () => ({
-      vaultedSecretsCount: vaultedSecretsMillions * 1_000_000,
-      hsmClusterNodes: hsmNodes,
+      vaultedSecretsCount: deferredVaultedSecretsMillions * 1_000_000,
+      hsmClusterNodes: deferredHsmNodes,
       targetKekProfile,
-      rewrapBatchSize: batchSize,
-      maxBackgroundCpuBudgetPct: cpuBudgetPct,
-      dualWrapSoakHours: soakHours,
+      rewrapBatchSize: deferredBatchSize,
+      maxBackgroundCpuBudgetPct: deferredCpuBudgetPct,
+      dualWrapSoakHours: deferredSoakHours,
       simulateCanaryFault
     }),
     [
-      vaultedSecretsMillions,
-      hsmNodes,
+      deferredVaultedSecretsMillions,
+      deferredHsmNodes,
       targetKekProfile,
-      batchSize,
-      cpuBudgetPct,
-      soakHours,
+      deferredBatchSize,
+      deferredCpuBudgetPct,
+      deferredSoakHours,
       simulateCanaryFault
     ]
   );
@@ -119,28 +138,30 @@ export const WorkbenchTabCnsaKms: React.FC<WorkbenchTabCnsaKmsProps> = ({
   }, [dossierFormat, handshakeResult, moscaResult, cnsaResult, kmsResult, shorQubitCount]);
 
   const applyCnsaPreset = (preset: 'BASELINE_2026' | 'STRESS_2030' | 'FULL_READY') => {
-    if (preset === 'BASELINE_2026') {
-      setEvaluationYear(2026);
-      setSwSigningPct(52);
-      setEdgeTlsPct(65);
-      setNetVpnPct(38);
-      setOsKmsPct(44);
-      setSymAes256Pct(88);
-    } else if (preset === 'STRESS_2030') {
-      setEvaluationYear(2030);
-      setSwSigningPct(58);
-      setEdgeTlsPct(70);
-      setNetVpnPct(45);
-      setOsKmsPct(60);
-      setSymAes256Pct(92);
-    } else {
-      setEvaluationYear(2033);
-      setSwSigningPct(100);
-      setEdgeTlsPct(100);
-      setNetVpnPct(100);
-      setOsKmsPct(100);
-      setSymAes256Pct(100);
-    }
+    startTransition(() => {
+      if (preset === 'BASELINE_2026') {
+        setEvaluationYear(2026);
+        setSwSigningPct(52);
+        setEdgeTlsPct(65);
+        setNetVpnPct(38);
+        setOsKmsPct(44);
+        setSymAes256Pct(88);
+      } else if (preset === 'STRESS_2030') {
+        setEvaluationYear(2030);
+        setSwSigningPct(58);
+        setEdgeTlsPct(70);
+        setNetVpnPct(45);
+        setOsKmsPct(60);
+        setSymAes256Pct(92);
+      } else {
+        setEvaluationYear(2033);
+        setSwSigningPct(100);
+        setEdgeTlsPct(100);
+        setNetVpnPct(100);
+        setOsKmsPct(100);
+        setSymAes256Pct(100);
+      }
+    });
   };
 
   const handleCopyDossier = async () => {

@@ -1,4 +1,14 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  Suspense,
+  lazy,
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
 import { HERO_COPY, HERO_SUITES, computeHeroTelemetry } from './engines/heroSummary';
 import {
   VaultActivityState,
@@ -8,14 +18,21 @@ import {
   selectVaultCeremonyPhase,
   toggleVaultAutoCycle
 } from './engines/vaultActivityDirector';
+import {
+  PqcAudioFoleyController,
+  createPqcAudioFoley
+} from './engines/pqcAudioFoley';
+import { GuidedTourStopId, getGuidedTourStop } from './engines/pqcGuidedTour';
 import type { Lang } from './i18n/translations';
 import type { VaultLightingMode } from './graphics/proceduralPmrem';
 import type { VaultCameraPreset, VaultPickTargetId } from './graphics/vaultOrreryScene';
+import type { GuidedTourCommand } from './components/VaultOrreryStage3D';
 import type { DeepModuleId } from './components/WorkbenchDeepSuite';
 
 const VaultOrreryStage3D = lazy(() => import('./components/VaultOrreryStage3D'));
 const WorkbenchDeepSuite = lazy(() => import('./components/WorkbenchDeepSuite'));
-const ProjectDocsDrawer = lazy(() => import('./components/ProjectDocsDrawer'));
+const loadProjectDocsDrawer = () => import('./components/ProjectDocsDrawer');
+const ProjectDocsDrawer = lazy(loadProjectDocsDrawer);
 
 const LOG_MIN_QUBITS = Math.log10(2_000);
 const LOG_MAX_QUBITS = Math.log10(20_000_000);
@@ -67,125 +84,263 @@ export const App: React.FC = () => {
     createVaultActivityState('HSM_KEYGEN', false)
   );
 
+  // Wave 19G: Guided 4-Stop Cinematic Camera Tour & Opt-In Procedural Web Audio Foley
+  const [tourActive, setTourActive] = useState<boolean>(false);
+  const [tourStopIndex, setTourStopIndex] = useState<number>(0);
+  const [tourCommand, setTourCommand] = useState<GuidedTourCommand>({
+    active: false,
+    stopIndex: 0,
+    seq: 0
+  });
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
+  const audioFoleyRef = useRef<PqcAudioFoleyController | null>(null);
+  const prevPhaseRef = useRef<VaultCeremonyPhaseId>(ceremonyState.activePhase);
+
   // Mosca HNDL risk parameters
   const [shelfLifeYears, setShelfLifeYears] = useState<number>(12);
   const [migrationYears, setMigrationYears] = useState<number>(3);
   const [crqcHorizonYears, setCrqcHorizonYears] = useState<number>(9);
 
+  // Wave 19G: Defer non-urgent cryptographic telemetry & workbench recomputations for <16ms INP
+  const deferredSuiteId = useDeferredValue(suiteId);
+  const deferredMtuBytes = useDeferredValue(mtuBytes);
+  const deferredCertChainLength = useDeferredValue(certChainLength);
+  const deferredNetworkRttMs = useDeferredValue(networkRttMs);
+  const deferredIsIpv6 = useDeferredValue(isIpv6);
+  const deferredShorQubitCount = useDeferredValue(shorQubitCount);
+  const deferredShelfLifeYears = useDeferredValue(shelfLifeYears);
+  const deferredMigrationYears = useDeferredValue(migrationYears);
+  const deferredCrqcHorizonYears = useDeferredValue(crqcHorizonYears);
+
   const copy = HERO_COPY[lang];
 
-  // Rule 5: Defer single workbench-deep chunk until after initial hero paint (<= 4 T=0 JS chunks!)
+  // Create opt-in Web Audio foley controller (ZERO AudioContext created until user clicks Sound)
   useEffect(() => {
-    const timer = window.setTimeout(() => setDeepMounted(true), 220);
-    return () => window.clearTimeout(timer);
+    const foley = createPqcAudioFoley();
+    audioFoleyRef.current = foley;
+    return () => {
+      foley.dispose();
+      audioFoleyRef.current = null;
+    };
   }, []);
 
-  // Wave 18 Living Ceremony Auto-Cycle Timer (0 overhead when disabled or paused)
+  // Auto-silence Web Audio immediately on stage pause or docs drawer open
   useEffect(() => {
-    if (!ceremonyState.autoCycle || stagePaused) return;
+    audioFoleyRef.current?.setPaused('stage', stagePaused);
+  }, [stagePaused]);
+
+  useEffect(() => {
+    audioFoleyRef.current?.setPaused('docs', docsOpen);
+  }, [docsOpen]);
+
+  // Rule 5: Defer below-the-fold workbench-deep & docs drawer module warm-cache until after initial hero paint
+  useEffect(() => {
+    const deepTimer = window.setTimeout(() => setDeepMounted(true), 220);
+    const docsWarmTimer = window.setTimeout(() => {
+      void loadProjectDocsDrawer();
+    }, 650);
+    return () => {
+      window.clearTimeout(deepTimer);
+      window.clearTimeout(docsWarmTimer);
+    };
+  }, []);
+
+  // Wave 18 Living Ceremony Auto-Cycle Timer (0 overhead when disabled, paused, or tour-driven)
+  useEffect(() => {
+    if (!ceremonyState.autoCycle || stagePaused || tourActive) return;
     const id = window.setInterval(() => {
       setCeremonyState((prev) => advanceVaultActivityState(prev, 0.25, false));
     }, 250);
     return () => window.clearInterval(id);
-  }, [ceremonyState.autoCycle, stagePaused]);
+  }, [ceremonyState.autoCycle, stagePaused, tourActive]);
 
   const heroStats = useMemo(
     () =>
       computeHeroTelemetry({
-        suiteId,
-        mtuBytes,
-        certChainLength,
-        isIpv6,
-        shelfLifeYears,
-        migrationYears,
-        crqcHorizonYears,
-        shorQubitCount
+        suiteId: deferredSuiteId,
+        mtuBytes: deferredMtuBytes,
+        certChainLength: deferredCertChainLength,
+        isIpv6: deferredIsIpv6,
+        shelfLifeYears: deferredShelfLifeYears,
+        migrationYears: deferredMigrationYears,
+        crqcHorizonYears: deferredCrqcHorizonYears,
+        shorQubitCount: deferredShorQubitCount
       }),
     [
-      suiteId,
-      mtuBytes,
-      certChainLength,
-      isIpv6,
-      shelfLifeYears,
-      migrationYears,
-      crqcHorizonYears,
-      shorQubitCount
+      deferredSuiteId,
+      deferredMtuBytes,
+      deferredCertChainLength,
+      deferredIsIpv6,
+      deferredShelfLifeYears,
+      deferredMigrationYears,
+      deferredCrqcHorizonYears,
+      deferredShorQubitCount
     ]
   );
 
-  const applyPreset = (preset: 'HYBRID' | 'BREACH' | 'CNSA' | 'VPN') => {
-    if (preset === 'HYBRID') {
-      setSuiteId('TLS13_X25519MLKEM768_ECDSA');
-      setMtuBytes(1500);
-      setIsIpv6(false);
-      setCertChainLength(2);
-      setShorQubitCount(4_000_000);
-      setShorAttackActive(false);
-      setCeremonyState((c) => selectVaultCeremonyPhase(c, 'HSM_KEYGEN'));
-    } else if (preset === 'BREACH') {
-      setSuiteId('TLS13_RSA2048_LEGACY');
-      setMtuBytes(1500);
-      setIsIpv6(false);
-      setCertChainLength(2);
-      setShorQubitCount(20_000_000);
-      setShorAttackActive(true);
-      setCeremonyState((c) => selectVaultCeremonyPhase(c, 'QUANTUM_ATTACK'));
-    } else if (preset === 'CNSA') {
-      setSuiteId('TLS13_MLKEM1024_MLDSA87');
-      setMtuBytes(1500);
-      setIsIpv6(false);
-      setCertChainLength(3);
-      setShorQubitCount(20_000_000);
-      setShorAttackActive(true);
-      setCeremonyState((c) => selectVaultCeremonyPhase(c, 'QUANTUM_ATTACK'));
-    } else {
-      setSuiteId('TLS13_X25519MLKEM768_MLDSA65');
-      setMtuBytes(1420);
-      setIsIpv6(true);
-      setCertChainLength(2);
-      setShorAttackActive(false);
-      setCeremonyState((c) => selectVaultCeremonyPhase(c, 'ML_DSA_SIGN'));
+  // Trigger procedural Web Audio cue on ceremony phase transitions when Sound is ON
+  useEffect(() => {
+    if (prevPhaseRef.current !== ceremonyState.activePhase) {
+      prevPhaseRef.current = ceremonyState.activePhase;
+      audioFoleyRef.current?.triggerPhaseTransition(
+        ceremonyState.activePhase,
+        heroStats.suite.isQuantumSafe
+      );
     }
-  };
+  }, [ceremonyState.activePhase, heroStats.suite.isQuantumSafe]);
 
-  const handleCameraPresetChange = useCallback((preset: VaultCameraPreset) => {
-    setCameraPreset(preset);
-    if (preset === 'HSM_CUTAWAY') {
-      setCutawayActive(true);
-    }
+  const issueTourCommand = useCallback((active: boolean, stopIndex: number) => {
+    setTourCommand((prev) => ({ active, stopIndex, seq: prev.seq + 1 }));
   }, []);
 
+  const syncPhaseForTourStop = useCallback((stopIndex: number) => {
+    const stop = getGuidedTourStop(stopIndex);
+    const phaseId = stop.recommendedPhase;
+    startTransition(() => {
+      setCeremonyState((prev) => selectVaultCeremonyPhase(prev, phaseId));
+      setShorAttackActive(phaseId === 'QUANTUM_ATTACK');
+      setCutawayActive(false);
+    });
+  }, []);
+
+  const handleToggleTour = useCallback(() => {
+    setTourActive((prev) => {
+      const nextActive = !prev;
+      if (nextActive) {
+        setTourStopIndex(0);
+        setStagePaused(false);
+        issueTourCommand(true, 0);
+        syncPhaseForTourStop(0);
+        audioFoleyRef.current?.triggerTourStopCue(0);
+      } else {
+        issueTourCommand(false, tourStopIndex);
+      }
+      return nextActive;
+    });
+  }, [issueTourCommand, syncPhaseForTourStop, tourStopIndex]);
+
+  const handleSelectTourStop = useCallback(
+    (stopIndex: number) => {
+      setTourActive(true);
+      setTourStopIndex(stopIndex);
+      setStagePaused(false);
+      issueTourCommand(true, stopIndex);
+      syncPhaseForTourStop(stopIndex);
+      audioFoleyRef.current?.triggerTourStopCue(stopIndex);
+    },
+    [issueTourCommand, syncPhaseForTourStop]
+  );
+
+  const handleTourStateChange = useCallback(
+    (active: boolean, stopIndex: number, _stopId: GuidedTourStopId) => {
+      setTourActive(active);
+      setTourStopIndex(stopIndex);
+      if (active) {
+        syncPhaseForTourStop(stopIndex);
+        audioFoleyRef.current?.triggerTourStopCue(stopIndex);
+      }
+    },
+    [syncPhaseForTourStop]
+  );
+
+  const handleToggleSound = useCallback(() => {
+    const foley = audioFoleyRef.current;
+    if (!foley) return;
+    const next = foley.toggle();
+    setSoundEnabled(next);
+  }, []);
+
+  const applyPreset = (preset: 'HYBRID' | 'BREACH' | 'CNSA' | 'VPN') => {
+    startTransition(() => {
+      if (preset === 'HYBRID') {
+        setSuiteId('TLS13_X25519MLKEM768_ECDSA');
+        setMtuBytes(1500);
+        setIsIpv6(false);
+        setCertChainLength(2);
+        setShorQubitCount(4_000_000);
+        setShorAttackActive(false);
+        setCeremonyState((c) => selectVaultCeremonyPhase(c, 'HSM_KEYGEN'));
+      } else if (preset === 'BREACH') {
+        setSuiteId('TLS13_RSA2048_LEGACY');
+        setMtuBytes(1500);
+        setIsIpv6(false);
+        setCertChainLength(2);
+        setShorQubitCount(20_000_000);
+        setShorAttackActive(true);
+        setCeremonyState((c) => selectVaultCeremonyPhase(c, 'QUANTUM_ATTACK'));
+      } else if (preset === 'CNSA') {
+        setSuiteId('TLS13_MLKEM1024_MLDSA87');
+        setMtuBytes(1500);
+        setIsIpv6(false);
+        setCertChainLength(3);
+        setShorQubitCount(20_000_000);
+        setShorAttackActive(true);
+        setCeremonyState((c) => selectVaultCeremonyPhase(c, 'QUANTUM_ATTACK'));
+      } else {
+        setSuiteId('TLS13_X25519MLKEM768_MLDSA65');
+        setMtuBytes(1420);
+        setIsIpv6(true);
+        setCertChainLength(2);
+        setShorAttackActive(false);
+        setCeremonyState((c) => selectVaultCeremonyPhase(c, 'ML_DSA_SIGN'));
+      }
+    });
+    audioFoleyRef.current?.triggerKeyEncapsSequence(preset !== 'BREACH');
+  };
+
+  const handleCameraPresetChange = useCallback(
+    (preset: VaultCameraPreset) => {
+      if (tourActive) {
+        setTourActive(false);
+        issueTourCommand(false, tourStopIndex);
+      }
+      setCameraPreset(preset);
+      if (preset === 'HSM_CUTAWAY') {
+        setCutawayActive(true);
+      }
+    },
+    [issueTourCommand, tourActive, tourStopIndex]
+  );
+
   const handleToggleCutaway = useCallback(() => {
+    if (tourActive) {
+      setTourActive(false);
+      issueTourCommand(false, tourStopIndex);
+    }
     setCutawayActive((prev) => {
       const next = !prev;
       setCameraPreset(next ? 'HSM_CUTAWAY' : 'HERO');
       return next;
     });
-  }, []);
+  }, [issueTourCommand, tourActive, tourStopIndex]);
 
   const handleToggleShor = useCallback(() => {
-    setShorAttackActive((prev) => {
-      const next = !prev;
-      if (next) {
-        setCameraPreset((cam) => (cam === 'HSM_CUTAWAY' ? 'HERO' : cam));
-        setCeremonyState((c) => selectVaultCeremonyPhase(c, 'QUANTUM_ATTACK'));
-      } else {
-        setCeremonyState((c) =>
-          c.activePhase === 'QUANTUM_ATTACK' ? selectVaultCeremonyPhase(c, 'HSM_KEYGEN') : c
-        );
-      }
-      return next;
+    startTransition(() => {
+      setShorAttackActive((prev) => {
+        const next = !prev;
+        if (next) {
+          setCameraPreset((cam) => (cam === 'HSM_CUTAWAY' ? 'HERO' : cam));
+          setCeremonyState((c) => selectVaultCeremonyPhase(c, 'QUANTUM_ATTACK'));
+        } else {
+          setCeremonyState((c) =>
+            c.activePhase === 'QUANTUM_ATTACK' ? selectVaultCeremonyPhase(c, 'HSM_KEYGEN') : c
+          );
+        }
+        return next;
+      });
     });
   }, []);
 
   const handleSelectCeremonyPhase = useCallback((phaseId: VaultCeremonyPhaseId) => {
-    setCeremonyState((prev) => selectVaultCeremonyPhase(prev, phaseId));
-    if (phaseId === 'QUANTUM_ATTACK') {
-      setShorAttackActive(true);
-      setCameraPreset((cam) => (cam === 'HSM_CUTAWAY' ? 'HERO' : cam));
-    } else {
-      setShorAttackActive(false);
-    }
+    startTransition(() => {
+      setCeremonyState((prev) => selectVaultCeremonyPhase(prev, phaseId));
+      if (phaseId === 'QUANTUM_ATTACK') {
+        setShorAttackActive(true);
+        setCameraPreset((cam) => (cam === 'HSM_CUTAWAY' ? 'HERO' : cam));
+      } else {
+        setShorAttackActive(false);
+      }
+    });
   }, []);
 
   const handleToggleCeremonyAutoCycle = useCallback(() => {
@@ -193,37 +348,42 @@ export const App: React.FC = () => {
   }, []);
 
   const handlePickTarget = useCallback((targetId: VaultPickTargetId) => {
-    if (targetId === 'ml-kem-core') {
-      setSuiteId((prev) =>
-        prev === 'TLS13_MLKEM1024_MLDSA87'
-          ? 'TLS13_X25519MLKEM768_ECDSA'
-          : 'TLS13_MLKEM1024_MLDSA87'
-      );
-    } else if (targetId === 'rsa-ring') {
-      setSuiteId((prev) => {
-        if (prev === 'TLS13_RSA2048_LEGACY') {
-          setShorAttackActive(false);
-          return 'TLS13_X25519MLKEM768_ECDSA';
-        }
-        setShorAttackActive(true);
-        setShorQubitCount(20_000_000);
-        return 'TLS13_RSA2048_LEGACY';
-      });
-    } else if (targetId === 'hsm-housing') {
-      setCutawayActive((prev) => {
-        const next = !prev;
-        setCameraPreset(next ? 'HSM_CUTAWAY' : 'HERO');
-        return next;
-      });
-    } else {
-      const order: readonly VaultCameraPreset[] = ['HERO', 'LATTICE_MACRO', 'HSM_CUTAWAY', 'TOP_GIMBAL'];
-      setCameraPreset((prev) => order[(order.indexOf(prev) + 1) % order.length]);
-    }
+    startTransition(() => {
+      if (targetId === 'ml-kem-core') {
+        setSuiteId((prev) =>
+          prev === 'TLS13_MLKEM1024_MLDSA87'
+            ? 'TLS13_X25519MLKEM768_ECDSA'
+            : 'TLS13_MLKEM1024_MLDSA87'
+        );
+        audioFoleyRef.current?.triggerKeyEncapsSequence(true);
+      } else if (targetId === 'rsa-ring') {
+        setSuiteId((prev) => {
+          if (prev === 'TLS13_RSA2048_LEGACY') {
+            setShorAttackActive(false);
+            return 'TLS13_X25519MLKEM768_ECDSA';
+          }
+          setShorAttackActive(true);
+          setShorQubitCount(20_000_000);
+          return 'TLS13_RSA2048_LEGACY';
+        });
+      } else if (targetId === 'hsm-housing') {
+        setCutawayActive((prev) => {
+          const next = !prev;
+          setCameraPreset(next ? 'HSM_CUTAWAY' : 'HERO');
+          return next;
+        });
+      } else {
+        const order: readonly VaultCameraPreset[] = ['HERO', 'LATTICE_MACRO', 'HSM_CUTAWAY', 'TOP_GIMBAL'];
+        setCameraPreset((prev) => order[(order.indexOf(prev) + 1) % order.length]);
+      }
+    });
   }, []);
 
   const jumpToModule = (mod: DeepModuleId) => {
-    setDeepMounted(true);
-    setActiveModule(mod);
+    startTransition(() => {
+      setDeepMounted(true);
+      setActiveModule(mod);
+    });
     // Rule 12: explicit smooth scroll ONLY inside explicit user navigation button click
     const target = document.getElementById('deep-workbench-root');
     target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -260,21 +420,31 @@ export const App: React.FC = () => {
       if (e.key >= '1' && e.key <= '6') {
         const nextMod = MOD_ORDER[Number(e.key) - 1];
         if (nextMod) {
-          setDeepMounted(true);
-          setActiveModule(nextMod);
+          startTransition(() => {
+            setDeepMounted(true);
+            setActiveModule(nextMod);
+          });
         }
       } else if (e.code === 'Space' || e.key === ' ') {
         e.preventDefault();
         setStagePaused((p) => !p);
       } else if (e.key === 'r' || e.key === 'R') {
+        setTourActive(false);
+        issueTourCommand(false, tourStopIndex);
         setCameraPreset('HERO');
         setCameraResetTick((c) => c + 1);
       } else if (e.key === 'c' || e.key === 'C') {
         handleToggleCutaway();
       } else if (e.key === 'd' || e.key === 'D') {
         setLightingMode((m) => (m === 'DAYLIGHT' ? 'VAULT_DUSK' : 'DAYLIGHT'));
+      } else if (e.key === 't' || e.key === 'T') {
+        handleToggleTour();
+      } else if (e.key === 'm' || e.key === 'M') {
+        handleToggleSound();
       } else if (e.key === 'l' || e.key === 'L') {
-        setLang((prev) => (prev === 'EN' ? 'VI' : 'EN'));
+        startTransition(() => {
+          setLang((prev) => (prev === 'EN' ? 'VI' : 'EN'));
+        });
       } else if (e.key === '?') {
         setShowShortcuts((s) => !s);
       } else if (e.key === 'Escape') {
@@ -283,7 +453,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [docsOpen, handleToggleCutaway]);
+  }, [docsOpen, handleToggleCutaway, handleToggleSound, handleToggleTour, issueTourCommand, tourStopIndex]);
 
   const isBreached = shorAttackActive && !heroStats.suite.isQuantumSafe;
 
@@ -318,7 +488,17 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 data-testid="project-docs-launcher"
-                onClick={() => setDocsOpen((open) => !open)}
+                onPointerEnter={() => void loadProjectDocsDrawer()}
+                onMouseEnter={() => void loadProjectDocsDrawer()}
+                onFocus={() => void loadProjectDocsDrawer()}
+                onClick={() => {
+                  const nextOpen = !docsOpen;
+                  window.dispatchEvent(
+                    new CustomEvent('tvt:pause-bg-webgl', { detail: { paused: nextOpen } })
+                  );
+                  void loadProjectDocsDrawer();
+                  setDocsOpen(nextOpen);
+                }}
                 aria-expanded={docsOpen}
                 aria-haspopup="dialog"
                 className={`btn sm docs-launcher-btn ${docsOpen ? 'active-toggle' : ''}`}
@@ -345,14 +525,14 @@ export const App: React.FC = () => {
                 <button
                   type="button"
                   className={`lang-btn ${lang === 'EN' ? 'active' : ''}`}
-                  onClick={() => setLang('EN')}
+                  onClick={() => startTransition(() => setLang('EN'))}
                 >
                   EN
                 </button>
                 <button
                   type="button"
                   className={`lang-btn ${lang === 'VI' ? 'active' : ''}`}
-                  onClick={() => setLang('VI')}
+                  onClick={() => startTransition(() => setLang('VI'))}
                 >
                   VI
                 </button>
@@ -383,7 +563,7 @@ export const App: React.FC = () => {
               isHybrid={heroStats.suite.isHybrid}
               nistCategory={heroStats.suite.nistCategory}
               shorAttackActive={shorAttackActive}
-              shorQubitCount={shorQubitCount}
+              shorQubitCount={deferredShorQubitCount}
               shorIntensityNorm={heroStats.shorIntensityNorm}
               cutawayActive={cutawayActive}
               encapsFlowActive={encapsFlowActive}
@@ -396,6 +576,10 @@ export const App: React.FC = () => {
               mssBytes={heroStats.mssBytes}
               quantumCoreSvpBits={heroStats.suite.quantumCoreSvpBits}
               cameraResetTick={cameraResetTick}
+              tourActive={tourActive}
+              tourStopIndex={tourStopIndex}
+              tourCommand={tourCommand}
+              soundEnabled={soundEnabled}
               labels={{
                 camHero: copy.camHero,
                 camMacro: copy.camMacro,
@@ -412,7 +596,11 @@ export const App: React.FC = () => {
                 statusExposed: copy.statusExposed,
                 ceremonyTitle: copy.ceremonyTitle,
                 autoCycleOn: copy.autoCycleOn,
-                autoCycleOff: copy.autoCycleOff
+                autoCycleOff: copy.autoCycleOff,
+                tourStart: copy.tourStart,
+                tourStop: copy.tourStop,
+                soundOff: copy.soundOff,
+                soundOn: copy.soundOn
               }}
               onCameraPresetChange={handleCameraPresetChange}
               onLightingModeToggle={() =>
@@ -422,6 +610,10 @@ export const App: React.FC = () => {
               onPickTarget={handlePickTarget}
               onSelectCeremonyPhase={handleSelectCeremonyPhase}
               onToggleCeremonyAutoCycle={handleToggleCeremonyAutoCycle}
+              onToggleTour={handleToggleTour}
+              onSelectTourStop={handleSelectTourStop}
+              onTourStateChange={handleTourStateChange}
+              onToggleSound={handleToggleSound}
             />
           </Suspense>
 
@@ -440,7 +632,10 @@ export const App: React.FC = () => {
                   id="hero-suite-select"
                   className="select-input"
                   value={suiteId}
-                  onChange={(e) => setSuiteId(e.target.value)}
+                  onChange={(e) => {
+                    const nextSuite = e.target.value;
+                    startTransition(() => setSuiteId(nextSuite));
+                  }}
                 >
                   {HERO_SUITES.map((s) => (
                     <option key={s.suiteId} value={s.suiteId}>
@@ -641,23 +836,23 @@ export const App: React.FC = () => {
           >
             <WorkbenchDeepSuite
               activeModule={activeModule}
-              setActiveModule={setActiveModule}
-              suiteId={suiteId}
-              setSuiteId={setSuiteId}
-              mtuBytes={mtuBytes}
+              setActiveModule={(mod) => startTransition(() => setActiveModule(mod))}
+              suiteId={deferredSuiteId}
+              setSuiteId={(next) => startTransition(() => setSuiteId(next))}
+              mtuBytes={deferredMtuBytes}
               setMtuBytes={setMtuBytes}
-              certChainLength={certChainLength}
+              certChainLength={deferredCertChainLength}
               setCertChainLength={setCertChainLength}
-              networkRttMs={networkRttMs}
+              networkRttMs={deferredNetworkRttMs}
               setNetworkRttMs={setNetworkRttMs}
-              isIpv6={isIpv6}
+              isIpv6={deferredIsIpv6}
               setIsIpv6={setIsIpv6}
-              shorQubitCount={shorQubitCount}
-              shelfLifeYears={shelfLifeYears}
+              shorQubitCount={deferredShorQubitCount}
+              shelfLifeYears={deferredShelfLifeYears}
               setShelfLifeYears={setShelfLifeYears}
-              migrationYears={migrationYears}
+              migrationYears={deferredMigrationYears}
               setMigrationYears={setMigrationYears}
-              crqcHorizonYears={crqcHorizonYears}
+              crqcHorizonYears={deferredCrqcHorizonYears}
               setCrqcHorizonYears={setCrqcHorizonYears}
               lang={lang}
             />
@@ -701,6 +896,14 @@ export const App: React.FC = () => {
             <div className="shortcut-row">
               <span>Play / Pause</span>
               <kbd className="shortcut-kbd">Space</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>Guided Tour</span>
+              <kbd className="shortcut-kbd">T</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>Vault Audio</span>
+              <kbd className="shortcut-kbd">M</kbd>
             </div>
             <div className="shortcut-row">
               <span>Cutaway</span>

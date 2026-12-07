@@ -187,6 +187,10 @@ export interface HeroChromeCopy {
   autoCycleOn: string;
   autoCycleOff: string;
   docsLauncher: string;
+  tourStart: string;
+  tourStop: string;
+  soundOff: string;
+  soundOn: string;
 }
 
 export const HERO_COPY: Record<Lang, HeroChromeCopy> = {
@@ -240,7 +244,11 @@ export const HERO_COPY: Record<Lang, HeroChromeCopy> = {
     ceremonyTitle: 'LIVING CEREMONY',
     autoCycleOn: 'Auto: ON',
     autoCycleOff: 'Auto-Cycle',
-    docsLauncher: 'Docs & Tech'
+    docsLauncher: 'Docs & Tech',
+    tourStart: 'Tour',
+    tourStop: 'Stop Tour',
+    soundOff: 'Sound: OFF',
+    soundOn: 'Sound: ON'
   },
   VI: {
     brandSub: 'KHO HSM LATTICE FIPS 203 / 204',
@@ -292,6 +300,10 @@ export const HERO_COPY: Record<Lang, HeroChromeCopy> = {
     ceremonyTitle: 'NGHI THỨC VAULT',
     autoCycleOn: 'Tự Động: BẬT',
     autoCycleOff: 'Tự Động',
-    docsLauncher: 'Tài Liệu'
+    docsLauncher: 'Tài Liệu',
+    tourStart: 'Tham Quan',
+    tourStop: 'Dừng Tour',
+    soundOff: 'Âm Thanh: TẮT',
+    soundOn: 'Âm Thanh: BẬT'
   }
 };
